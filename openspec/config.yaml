@@ -5,16 +5,20 @@ context: |
   Keep every change scoped to a small, independently deliverable vertical slice.
   Target platforms are Android and Windows as an offline-first PWA hosted on Cloudflare.
   Privacy model is trusted household: all cloud data is E2E encrypted with a shared household key, while each user's PIN identifies authorship and keeps personal accounts completely hidden from other household members in the UI.
+  Branch naming in Git Flow: use feature/<name> for functional slices and chore/<name> for archiving, documentation, configuration, or other maintenance tasks, always targeting develop via PR.
 
 rules:
   proposal:
     - "Explicitly state what is out of scope for this vertical slice."
   tasks:
     - "Follow strict TDD: write failing tests before production code for every behavior."
-    - "Include Git Flow tasks: create a GitHub Issue, branch feature/<change-name> from develop, and deliver via PR to develop passing CI."
+    - "Include Git Flow tasks: create a GitHub Issue, branch feature/<change-name> (or chore/<change-name> for maintenance/docs) from develop, and deliver via PR to develop passing CI."
 
 operations:
   apply:
     guidance:
-      - "Follow Git Flow: open a GitHub Issue for the slice, branch feature/<change-name> from develop, and open a PR to develop linked to the Issue."
+      - "Follow Git Flow: open a GitHub Issue for the slice, branch feature/<change-name> (or chore/<change-name> for maintenance/docs) from develop, and open a PR to develop linked to the Issue."
       - "Apply strict TDD (red -> green -> refactor) and ensure CI passes on the PR."
+  archive:
+    guidance:
+      - "Commit archived changes and synced main specs on a chore/archive-<change-name> branch from develop and deliver via PR to develop."
