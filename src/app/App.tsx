@@ -1,7 +1,18 @@
 import { useCallback, useEffect, useState } from 'react';
+import type { Account } from '../features/accounts/accountRepository';
+import {
+  AccountsPanel,
+  type CreateAccountFormPayload,
+  type UpdateAccountFormPayload,
+} from '../features/accounts/AccountsPanel';
 import { MembersPanel } from '../features/auth/MembersPanel';
 import type { Member } from '../features/auth/memberRepository';
 import { PinLoginView } from '../features/auth/PinLoginView';
+import type { Category } from '../features/categories/categoryRepository';
+import {
+  CategoriesPanel,
+  type CreateCategoryFormPayload,
+} from '../features/categories/CategoriesPanel';
 import { HouseholdSettingsCard } from '../features/household/HouseholdSettingsCard';
 import { HouseholdSetupForm } from '../features/household/HouseholdSetupForm';
 import type { Household } from '../features/household/householdRepository';
@@ -13,15 +24,20 @@ export interface AppProps {
   servicesFactory?: () => Promise<AppServices>;
 }
 
+type AppTab = 'accounts' | 'categories' | 'household';
+
 export function App({ servicesFactory = createBrowserAppServices }: AppProps) {
   const [services, setServices] = useState<AppServices | null>(null);
   const [initError, setInitError] = useState<string | null>(null);
   const [household, setHousehold] = useState<Household | null>(null);
   const [members, setMembers] = useState<Member[]>([]);
   const [activeUser, setActiveUser] = useState<Member | null>(null);
+  const [activeTab, setActiveTab] = useState<AppTab>('accounts');
+  const [accounts, setAccounts] = useState<Account[]>([]);
+  const [categories, setCategories] = useState<Category[]>([]);
   const [loading, setLoading] = useState(true);
 
-  const loadState = useCallback(async (svc: AppServices) => {
+  const loadBaseState = useCallback(async (svc: AppServices) => {
     const [loadedHousehold, loadedMembers] = await Promise.all([
       svc.householdService.getHousehold(),
       svc.memberService.listActiveMembers(),
@@ -29,6 +45,21 @@ export function App({ servicesFactory = createBrowserAppServices }: AppProps) {
     setHousehold(loadedHousehold);
     setMembers(loadedMembers);
   }, []);
+
+  const loadUserScopedData = useCallback(
+    async (svc: AppServices, householdId: string, viewerUserId: string) => {
+      await svc.categoryService.ensureDefaultCategories(householdId);
+      const [loadedAccounts, loadedCategories] = await Promise.all([
+        svc.accountService.listVisibleAccounts(householdId, viewerUserId, {
+          includeArchived: true,
+        }),
+        svc.categoryService.listCategories(householdId, { includeArchived: true }),
+      ]);
+      setAccounts(loadedAccounts);
+      setCategories(loadedCategories);
+    },
+    [],
+  );
 
   useEffect(() => {
     let cancelled = false;
@@ -42,7 +73,7 @@ export function App({ servicesFactory = createBrowserAppServices }: AppProps) {
           return;
         }
         setServices(svc);
-        await loadState(svc);
+        await loadBaseState(svc);
       } catch (err) {
         if (!cancelled) {
           setInitError(
@@ -62,23 +93,33 @@ export function App({ servicesFactory = createBrowserAppServices }: AppProps) {
     return () => {
       cancelled = true;
     };
-  }, [servicesFactory, loadState]);
+  }, [servicesFactory, loadBaseState]);
+
+  function lockSession() {
+    setActiveUser(null);
+    setAccounts([]);
+    setActiveTab('accounts');
+  }
 
   async function handleSetupHousehold(input: SetupHouseholdInput) {
     if (!services) return;
     const result = await services.householdService.setupHousehold(input);
     setHousehold(result.household);
     setMembers([result.firstMember]);
+    await loadUserScopedData(services, result.household.id, result.firstMember.id);
     setActiveUser(result.firstMember);
+    setActiveTab('accounts');
   }
 
   async function handleAuthenticate(memberId: string, pin: string): Promise<boolean> {
-    if (!services) return false;
+    if (!services || !household) return false;
     const member = await services.memberService.authenticateWithPin(memberId, pin);
     if (!member) {
       return false;
     }
+    await loadUserScopedData(services, household.id, member.id);
     setActiveUser(member);
+    setActiveTab('accounts');
     return true;
   }
 
@@ -125,8 +166,84 @@ export function App({ servicesFactory = createBrowserAppServices }: AppProps) {
     const refreshed = await services.memberService.listActiveMembers();
     setMembers(refreshed);
     if (activeUser?.id === memberId) {
-      setActiveUser(null);
+      lockSession();
     }
+  }
+
+  async function refreshAccounts() {
+    if (!services || !household || !activeUser) return;
+    const list = await services.accountService.listVisibleAccounts(
+      household.id,
+      activeUser.id,
+      { includeArchived: true },
+    );
+    setAccounts(list);
+  }
+
+  async function handleCreateAccount(payload: CreateAccountFormPayload) {
+    if (!services || !household || !activeUser) return;
+    await services.accountService.createAccount({
+      householdId: household.id,
+      creatorUserId: activeUser.id,
+      ...payload,
+    });
+    await refreshAccounts();
+  }
+
+  async function handleUpdateAccount(payload: UpdateAccountFormPayload) {
+    if (!services || !activeUser) return;
+    await services.accountService.updateAccount({
+      viewerUserId: activeUser.id,
+      ...payload,
+    });
+    await refreshAccounts();
+  }
+
+  async function handleArchiveAccount(accountId: string) {
+    if (!services || !activeUser) return;
+    await services.accountService.archiveAccount(accountId, activeUser.id);
+    await refreshAccounts();
+  }
+
+  async function handleRestoreAccount(accountId: string) {
+    if (!services || !activeUser) return;
+    await services.accountService.restoreAccount(accountId, activeUser.id);
+    await refreshAccounts();
+  }
+
+  async function refreshCategories() {
+    if (!services || !household) return;
+    const list = await services.categoryService.listCategories(household.id, {
+      includeArchived: true,
+    });
+    setCategories(list);
+  }
+
+  async function handleCreateCategory(payload: CreateCategoryFormPayload) {
+    if (!services || !household) return;
+    await services.categoryService.createCategory({
+      householdId: household.id,
+      ...payload,
+    });
+    await refreshCategories();
+  }
+
+  async function handleRenameCategory(categoryId: string, newName: string) {
+    if (!services) return;
+    await services.categoryService.renameCategory(categoryId, newName);
+    await refreshCategories();
+  }
+
+  async function handleArchiveCategory(categoryId: string) {
+    if (!services) return;
+    await services.categoryService.archiveCategory(categoryId);
+    await refreshCategories();
+  }
+
+  async function handleRestoreCategory(categoryId: string) {
+    if (!services) return;
+    await services.categoryService.restoreCategory(categoryId);
+    await refreshCategories();
   }
 
   return (
@@ -150,7 +267,7 @@ export function App({ servicesFactory = createBrowserAppServices }: AppProps) {
                 </span>
                 <button
                   type="button"
-                  onClick={() => setActiveUser(null)}
+                  onClick={lockSession}
                   className="rounded-lg border border-slate-300 px-2.5 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-100"
                 >
                   Cambiar usuario
@@ -160,6 +277,41 @@ export function App({ servicesFactory = createBrowserAppServices }: AppProps) {
             <ConnectivityBadge />
           </div>
         </div>
+
+        {household && activeUser && (
+          <nav
+            aria-label="Secciones principales"
+            className="mx-auto max-w-4xl border-t border-slate-100 px-4 sm:px-6"
+          >
+            <div role="tablist" className="flex gap-1 py-1.5">
+              {(
+                [
+                  { id: 'accounts', label: 'Cuentas' },
+                  { id: 'categories', label: 'Categorías' },
+                  { id: 'household', label: 'Hogar' },
+                ] as const
+              ).map((tab) => {
+                const selected = activeTab === tab.id;
+                return (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={selected}
+                    onClick={() => setActiveTab(tab.id)}
+                    className={
+                      selected
+                        ? 'rounded-lg bg-teal-700 px-3.5 py-1.5 text-sm font-semibold text-white'
+                        : 'rounded-lg px-3.5 py-1.5 text-sm font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+                    }
+                  >
+                    {tab.label}
+                  </button>
+                );
+              })}
+            </div>
+          </nav>
+        )}
       </header>
 
       <main className="mx-auto flex w-full max-w-4xl flex-col gap-6 px-4 py-6 sm:px-6 sm:py-8">
@@ -203,7 +355,28 @@ export function App({ servicesFactory = createBrowserAppServices }: AppProps) {
           />
         )}
 
-        {!loading && !initError && household && activeUser && (
+        {!loading && !initError && household && activeUser && activeTab === 'accounts' && (
+          <AccountsPanel
+            currency={household.currency}
+            accounts={accounts}
+            onCreateAccount={handleCreateAccount}
+            onUpdateAccount={handleUpdateAccount}
+            onArchiveAccount={handleArchiveAccount}
+            onRestoreAccount={handleRestoreAccount}
+          />
+        )}
+
+        {!loading && !initError && household && activeUser && activeTab === 'categories' && (
+          <CategoriesPanel
+            categories={categories}
+            onCreateCategory={handleCreateCategory}
+            onRenameCategory={handleRenameCategory}
+            onArchiveCategory={handleArchiveCategory}
+            onRestoreCategory={handleRestoreCategory}
+          />
+        )}
+
+        {!loading && !initError && household && activeUser && activeTab === 'household' && (
           <>
             <HouseholdSettingsCard
               household={household}

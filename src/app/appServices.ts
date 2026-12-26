@@ -1,7 +1,15 @@
 import {
+  createAccountService,
+  type AccountService,
+} from '../features/accounts/accountService';
+import {
   createMemberService,
   type MemberService,
 } from '../features/auth/memberService';
+import {
+  createCategoryService,
+  type CategoryService,
+} from '../features/categories/categoryService';
 import {
   createHouseholdService,
   type HouseholdCryptoConfig,
@@ -16,6 +24,8 @@ export interface AppServices {
   readonly isPersistent: boolean;
   readonly householdService: HouseholdService;
   readonly memberService: MemberService;
+  readonly accountService: AccountService;
+  readonly categoryService: CategoryService;
 }
 
 export async function createAppServices(
@@ -30,6 +40,8 @@ export async function createAppServices(
     memberService: createMemberService(db, {
       pinIterations: cryptoConfig?.pinIterations,
     }),
+    accountService: createAccountService(db),
+    categoryService: createCategoryService(db),
   };
 }
 

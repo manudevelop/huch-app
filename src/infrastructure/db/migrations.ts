@@ -38,6 +38,47 @@ export const MIGRATIONS: readonly Migration[] = [
       );
     `,
   },
+  {
+    version: 2,
+    name: '002_accounts_and_categories',
+    sql: `
+      CREATE TABLE accounts (
+        id TEXT PRIMARY KEY,
+        household_id TEXT NOT NULL REFERENCES household(id),
+        name TEXT NOT NULL,
+        type TEXT NOT NULL CHECK (type IN ('checking', 'savings', 'cash', 'card')),
+        visibility TEXT NOT NULL CHECK (visibility IN ('shared', 'personal')),
+        owner_user_id TEXT REFERENCES users(id),
+        initial_balance_cents INTEGER NOT NULL DEFAULT 0,
+        is_archived INTEGER NOT NULL DEFAULT 0 CHECK (is_archived IN (0, 1)),
+        revision INTEGER NOT NULL DEFAULT 1,
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL,
+        CHECK (
+          (visibility = 'shared' AND owner_user_id IS NULL) OR
+          (visibility = 'personal' AND owner_user_id IS NOT NULL)
+        )
+      );
+
+      CREATE INDEX idx_accounts_household_visibility
+        ON accounts(household_id, visibility, owner_user_id);
+
+      CREATE TABLE categories (
+        id TEXT PRIMARY KEY,
+        household_id TEXT NOT NULL REFERENCES household(id),
+        parent_id TEXT REFERENCES categories(id),
+        name TEXT NOT NULL,
+        kind TEXT NOT NULL CHECK (kind IN ('expense', 'income')),
+        is_archived INTEGER NOT NULL DEFAULT 0 CHECK (is_archived IN (0, 1)),
+        revision INTEGER NOT NULL DEFAULT 1,
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL
+      );
+
+      CREATE INDEX idx_categories_household_parent
+        ON categories(household_id, parent_id);
+    `,
+  },
 ];
 
 export async function runMigrations(

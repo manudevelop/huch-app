@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { runMigrations } from './migrations';
+import { MIGRATIONS, runMigrations } from './migrations';
 import { createInMemorySqliteExecutor } from './sqliteMemory';
 import type { SqlExecutor } from './types';
 
@@ -13,7 +13,7 @@ describe('SQLite local y migraciones versionadas', () => {
     }
   });
 
-  it('activa PRAGMA foreign_keys y crea las tablas household y users en orden secuencial', async () => {
+  it('activa PRAGMA foreign_keys y crea las tablas household, users, accounts y categories en orden secuencial', async () => {
     db = await createInMemorySqliteExecutor();
 
     await runMigrations(db);
@@ -28,11 +28,16 @@ describe('SQLite local y migraciones versionadas', () => {
     expect(tableNames).toContain('schema_migrations');
     expect(tableNames).toContain('household');
     expect(tableNames).toContain('users');
+    expect(tableNames).toContain('accounts');
+    expect(tableNames).toContain('categories');
 
     const applied = await db.query<{ version: number; name: string }>(
       'SELECT version, name FROM schema_migrations ORDER BY version',
     );
-    expect(applied).toEqual([{ version: 1, name: '001_household_and_users' }]);
+    expect(applied).toEqual([
+      { version: 1, name: '001_household_and_users' },
+      { version: 2, name: '002_accounts_and_categories' },
+    ]);
   });
 
   it('es idempotente al volver a ejecutarse sobre una base de datos ya migrada', async () => {
@@ -57,7 +62,61 @@ describe('SQLite local y migraciones versionadas', () => {
     const applied = await db.query<{ version: number }>(
       'SELECT version FROM schema_migrations',
     );
-    expect(applied).toHaveLength(1);
+    expect(applied).toHaveLength(2);
+  });
+
+  it('aplica solo la migración 002 sobre una BD que ya tenía aplicada la 001', async () => {
+    db = await createInMemorySqliteExecutor();
+    await runMigrations(db, [MIGRATIONS[0]]);
+
+    await runMigrations(db);
+
+    const applied = await db.query<{ version: number }>(
+      'SELECT version FROM schema_migrations ORDER BY version',
+    );
+    expect(applied.map((r) => r.version)).toEqual([1, 2]);
+  });
+
+  it('hace cumplir el CHECK de visibilidad y owner_user_id en accounts', async () => {
+    db = await createInMemorySqliteExecutor();
+    await runMigrations(db);
+
+    await db.exec(
+      `INSERT INTO household (
+        id, name, currency, kdf_salt, kdf_iterations,
+        key_check_ciphertext, key_check_iv, revision, created_at, updated_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      ['hh-1', 'Casa', 'EUR', 'salt', 1000, 'cipher', 'iv', 1, '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z'],
+    );
+    await db.exec(
+      `INSERT INTO users (
+        id, household_id, name, pin_hash, pin_salt, pin_iterations,
+        is_active, revision, created_at, updated_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      ['u-1', 'hh-1', 'Ana', 'hash', 'salt', 1000, 1, 1, '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z'],
+    );
+
+    // Cuenta personal sin propietario -> debe fallar
+    await expect(
+      db.exec(
+        `INSERT INTO accounts (
+          id, household_id, name, type, visibility, owner_user_id,
+          initial_balance_cents, is_archived, revision, created_at, updated_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        ['acc-bad-1', 'hh-1', 'Privada', 'checking', 'personal', null, 0, 0, 1, '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z'],
+      ),
+    ).rejects.toThrow();
+
+    // Cuenta compartida con propietario -> debe fallar
+    await expect(
+      db.exec(
+        `INSERT INTO accounts (
+          id, household_id, name, type, visibility, owner_user_id,
+          initial_balance_cents, is_archived, revision, created_at, updated_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        ['acc-bad-2', 'hh-1', 'Compartida', 'checking', 'shared', 'u-1', 0, 0, 1, '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z'],
+      ),
+    ).rejects.toThrow();
   });
 
   it('rechaza insertar un usuario cuya clave foránea household_id no existe', async () => {
