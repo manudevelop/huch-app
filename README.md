@@ -57,7 +57,7 @@ npm run preview
 | 0 | `ci-pwa-skeleton` | Completado | PWA offline-first, Vitest (TDD), Cloudflare Pages y GitHub Actions CI en PRs |
 | 1 | `household-pin-auth` | Completado | SQLite WASM (OPFS), migraciones, alta del hogar (moneda/clave maestra) y acceso/gestión por PIN |
 | 2 | `accounts-and-categories` | Completado | Cuentas compartidas y personales ocultas a terceros + árbol compartido de categorías de 2 niveles |
-| 3 | `transactions-and-transfers` | Pendiente | Registro de gastos, ingresos y transferencias entre cuentas, doble fecha, autoría y saldos |
+| 3 | `transactions-and-transfers` | Completado | Registro de gastos, ingresos y transferencias entre cuentas, doble fecha, autoría y saldos |
 | 4 | `receipt-attachments` | Pendiente | Fotos de tickets (cámara/archivo), compresión en cliente y cifrado local |
 | 5 | `encrypted-drive-sync` | Pendiente | `StorageProvider`, Google Drive + OAuth en Cloudflare Functions, deltas cifrados y resolución de conflictos |
 | 6 | `scheduled-and-pending` | Pendiente | Planificados (rangos, días hábiles, periodos), zona de Pendientes y GUID determinista |
