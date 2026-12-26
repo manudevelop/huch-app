@@ -27,6 +27,7 @@ export interface UpdateAccountFormPayload {
 export interface AccountsPanelProps {
   currency: string;
   accounts: readonly Account[];
+  balances?: Record<string, number>;
   onCreateAccount: (payload: CreateAccountFormPayload) => Promise<void>;
   onUpdateAccount: (payload: UpdateAccountFormPayload) => Promise<void>;
   onArchiveAccount: (accountId: string) => Promise<void>;
@@ -43,6 +44,7 @@ const ACCOUNT_TYPE_LABELS: Record<AccountType, string> = {
 export function AccountsPanel({
   currency,
   accounts,
+  balances,
   onCreateAccount,
   onUpdateAccount,
   onArchiveAccount,
@@ -233,8 +235,19 @@ export function AccountsPanel({
                         )}
                       </div>
                       <p className="mt-1 text-sm font-semibold text-teal-800">
-                        {formatCents(account.initialBalanceCents, currency)}
+                        {formatCents(
+                          balances?.[account.id] ?? account.initialBalanceCents,
+                          currency,
+                        )}
                       </p>
+                      {balances &&
+                        balances[account.id] !== undefined &&
+                        balances[account.id] !== account.initialBalanceCents && (
+                          <p className="text-xs text-slate-500">
+                            Saldo inicial:{' '}
+                            {formatCents(account.initialBalanceCents, currency)}
+                          </p>
+                        )}
                     </div>
 
                     <div className="flex flex-wrap gap-2">

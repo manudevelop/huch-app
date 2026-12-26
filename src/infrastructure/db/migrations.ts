@@ -79,6 +79,45 @@ export const MIGRATIONS: readonly Migration[] = [
         ON categories(household_id, parent_id);
     `,
   },
+  {
+    version: 3,
+    name: '003_transactions',
+    sql: `
+      CREATE TABLE transactions (
+        id TEXT PRIMARY KEY,
+        household_id TEXT NOT NULL REFERENCES household(id),
+        type TEXT NOT NULL CHECK (type IN ('expense', 'income', 'transfer')),
+        account_id TEXT NOT NULL REFERENCES accounts(id),
+        counterpart_account_id TEXT REFERENCES accounts(id),
+        amount_cents INTEGER NOT NULL CHECK (amount_cents > 0),
+        category_id TEXT REFERENCES categories(id),
+        transaction_date TEXT NOT NULL,
+        description TEXT NOT NULL DEFAULT '',
+        created_by_user_id TEXT NOT NULL REFERENCES users(id),
+        recorded_at TEXT NOT NULL,
+        is_deleted INTEGER NOT NULL DEFAULT 0 CHECK (is_deleted IN (0, 1)),
+        revision INTEGER NOT NULL DEFAULT 1,
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL,
+        CHECK (
+          (type IN ('expense', 'income') AND counterpart_account_id IS NULL) OR
+          (type = 'transfer' AND counterpart_account_id IS NOT NULL AND counterpart_account_id != account_id AND category_id IS NULL)
+        )
+      );
+
+      CREATE INDEX idx_transactions_household_date
+        ON transactions(household_id, is_deleted, transaction_date DESC, recorded_at DESC);
+
+      CREATE INDEX idx_transactions_account
+        ON transactions(account_id, is_deleted);
+
+      CREATE INDEX idx_transactions_counterpart_account
+        ON transactions(counterpart_account_id, is_deleted);
+
+      CREATE INDEX idx_transactions_category
+        ON transactions(category_id, is_deleted);
+    `,
+  },
 ];
 
 export async function runMigrations(

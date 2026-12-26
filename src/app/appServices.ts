@@ -15,6 +15,10 @@ import {
   type HouseholdCryptoConfig,
   type HouseholdService,
 } from '../features/household/householdService';
+import {
+  createTransactionService,
+  type TransactionService,
+} from '../features/transactions/transactionService';
 import { runMigrations } from '../infrastructure/db/migrations';
 import { createWorkerSqliteClient } from '../infrastructure/db/sqliteClient';
 import type { SqlExecutor } from '../infrastructure/db/types';
@@ -26,6 +30,7 @@ export interface AppServices {
   readonly memberService: MemberService;
   readonly accountService: AccountService;
   readonly categoryService: CategoryService;
+  readonly transactionService: TransactionService;
 }
 
 export async function createAppServices(
@@ -42,6 +47,7 @@ export async function createAppServices(
     }),
     accountService: createAccountService(db),
     categoryService: createCategoryService(db),
+    transactionService: createTransactionService(db),
   };
 }
 

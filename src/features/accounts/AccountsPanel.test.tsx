@@ -51,6 +51,7 @@ describe('AccountsPanel', () => {
       <AccountsPanel
         currency="EUR"
         accounts={[sharedAccount, personalAccount, archivedAccount]}
+        balances={{ 'acc-1': 175_050, 'acc-2': 30_000 }}
         onCreateAccount={onCreateAccount}
         onUpdateAccount={onUpdateAccount}
         onArchiveAccount={onArchiveAccount}
@@ -59,6 +60,7 @@ describe('AccountsPanel', () => {
     );
 
     expect(screen.getByText('Cuenta Casa')).toBeInTheDocument();
+    expect(screen.getByText(/1\.?750,50/)).toBeInTheDocument();
     expect(screen.getByText('Mi Ahorro')).toBeInTheDocument();
     // Archivadas ocultas por defecto
     expect(screen.queryByText('Cuenta Antigua')).not.toBeInTheDocument();
