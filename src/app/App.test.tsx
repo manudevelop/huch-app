@@ -84,13 +84,13 @@ describe('App', () => {
     expect(screen.getByRole('status')).toHaveTextContent(/en línea/i);
   });
 
-  it('completa el flujo onboarding -> añadir miembro -> cambio rápido de usuario -> login por PIN', async () => {
+  it('completa el flujo onboarding -> cuentas compartida/personal -> categorías -> cambio de usuario con aislamiento real', async () => {
     setNavigatorOnline(true);
     const user = userEvent.setup();
 
     render(<App servicesFactory={createTestServicesFactory(true)} />);
 
-    // 1. Onboarding inicial
+    // 1. Onboarding inicial con Ana
     await screen.findByRole('heading', { name: /configura tu hogar/i });
     await user.type(screen.getByLabelText(/nombre del hogar/i), 'Casa Ruiz');
     await user.type(screen.getByLabelText(/^clave maestra/i), 'clave-maestra-2026');
@@ -99,26 +99,53 @@ describe('App', () => {
     await user.type(screen.getByLabelText(/^tu pin/i), '1234');
     await user.click(screen.getByRole('button', { name: /crear hogar/i }));
 
-    // 2. Sesión iniciada automáticamente con Ana
+    // 2. Sesión iniciada con Ana en pestaña Cuentas
     expect(await screen.findByText(/sesión: ana/i)).toBeInTheDocument();
 
-    // 3. Añadir segundo miembro (Luis)
+    // Crea cuenta compartida y cuenta personal de Ana
+    await user.type(screen.getByLabelText(/nombre de la cuenta/i), 'Cuenta Casa');
+    await user.selectOptions(screen.getByLabelText(/visibilidad/i), 'shared');
+    await user.click(screen.getByRole('button', { name: /crear cuenta/i }));
+    expect(await screen.findByText('Cuenta Casa')).toBeInTheDocument();
+
+    await user.type(screen.getByLabelText(/nombre de la cuenta/i), 'Ahorro Secreto Ana');
+    await user.selectOptions(screen.getByLabelText(/visibilidad/i), 'personal');
+    await user.click(screen.getByRole('button', { name: /crear cuenta/i }));
+    expect(await screen.findByText('Ahorro Secreto Ana')).toBeInTheDocument();
+
+    // 3. Pestaña Categorías: catálogo inicial cargado + añadir subcategoría en Casa
+    await user.click(screen.getByRole('tab', { name: /categorías/i }));
+    expect(await screen.findByText('Casa')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /añadir subcategoría a casa/i }));
+    await user.type(screen.getByLabelText(/nueva subcategoría para casa/i), 'Calefacción');
+    await user.click(screen.getByRole('button', { name: /guardar subcategoría/i }));
+    expect(await screen.findByText('Calefacción')).toBeInTheDocument();
+
+    // 4. Pestaña Hogar: añadir segundo miembro (Luis)
+    await user.click(screen.getByRole('tab', { name: /hogar/i }));
     await user.type(screen.getByLabelText(/nombre del nuevo miembro/i), 'Luis');
     await user.type(screen.getByLabelText(/pin inicial/i), '5678');
     await user.click(screen.getByRole('button', { name: /añadir miembro/i }));
     expect(await screen.findByText('Luis')).toBeInTheDocument();
 
-    // 4. Cambio rápido de usuario -> pantalla de PIN
+    // 5. Cambio rápido de usuario -> login como Luis con PIN
     await user.click(screen.getByRole('button', { name: /cambiar usuario/i }));
     expect(
       await screen.findByRole('heading', { name: /¿quién entra en casa ruiz\?/i }),
     ).toBeInTheDocument();
 
-    // 5. Iniciar sesión como Luis con su PIN
     await user.click(screen.getByRole('button', { name: /luis/i }));
     await user.type(screen.getByLabelText(/pin de luis/i), '5678');
     await user.click(screen.getByRole('button', { name: /entrar/i }));
 
     expect(await screen.findByText(/sesión: luis/i)).toBeInTheDocument();
+
+    // 6. Luis ve Cuenta Casa pero NUNCA la cuenta personal de Ana
+    expect(await screen.findByText('Cuenta Casa')).toBeInTheDocument();
+    expect(screen.queryByText('Ahorro Secreto Ana')).not.toBeInTheDocument();
+
+    // 7. Luis sí ve la subcategoría compartida "Calefacción" creada por Ana
+    await user.click(screen.getByRole('tab', { name: /categorías/i }));
+    expect(await screen.findByText('Calefacción')).toBeInTheDocument();
   });
 });
