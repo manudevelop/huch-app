@@ -21,7 +21,7 @@
 ## 5. Integración continua (GitHub Actions CI) y entrega por PR
 
 - [x] 5.1 Crear `.github/workflows/ci.yml` disparado en `pull_request` hacia `develop` y `main` (y `push` en ambas) ejecutando `npm ci`, `npm run typecheck`, `npm test` y `npm run build` con Node 24 y cancelación de concurrencia (verificar sintaxis YAML y que los mismos comandos pasan localmente en verde).
-- [ ] 5.2 Hacer commit y push de `feature/ci-pwa-skeleton`, abrir la Pull Request hacia `develop` enlazando el Issue del Slice 0 (`Closes #<n>`), y verificar mediante `gh pr checks` que todos los checks de GitHub Actions CI finalizan en verde.
+- [x] 5.2 Hacer commit y push de `feature/ci-pwa-skeleton`, abrir la Pull Request hacia `develop` enlazando el Issue del Slice 0 (`Closes #<n>`), y verificar mediante `gh pr checks` que todos los checks de GitHub Actions CI finalizan en verde.
 
 ## Workflow follow-up
 
