@@ -135,7 +135,7 @@ export function App({ servicesFactory = createBrowserAppServices }: AppProps) {
         <div className="mx-auto flex max-w-4xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
           <div className="min-w-0">
             <h1 className="truncate text-lg font-semibold tracking-tight text-teal-800 sm:text-xl">
-              Hucha
+              HuchApp
             </h1>
             <p className="truncate text-xs text-slate-500">
               {household ? household.name : 'Economía doméstica compartida'}

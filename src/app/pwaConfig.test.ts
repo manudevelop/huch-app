@@ -15,8 +15,8 @@ describe('PWA y configuración de Cloudflare Pages', () => {
       throw new Error('Se esperaba un objeto manifest configurado');
     }
 
-    expect(manifest.name).toBe('Hucha — Economía doméstica');
-    expect(manifest.short_name).toBe('Hucha');
+    expect(manifest.name).toBe('HuchApp — Economía doméstica');
+    expect(manifest.short_name).toBe('HuchApp');
     expect(manifest.display).toBe('standalone');
     expect(manifest.start_url).toBe('/');
     expect(manifest.theme_color).toBe('#0f766e');

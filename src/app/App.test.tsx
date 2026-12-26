@@ -44,7 +44,7 @@ describe('App', () => {
 
     expect(screen.getByRole('banner')).toBeInTheDocument();
     expect(screen.getByRole('main')).toBeInTheDocument();
-    expect(screen.getByRole('heading', { level: 1, name: /hucha/i })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1, name: /huchapp/i })).toBeInTheDocument();
     expect(screen.getByRole('status')).toHaveTextContent(/en línea/i);
 
     expect(

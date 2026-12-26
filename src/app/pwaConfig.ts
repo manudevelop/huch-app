@@ -7,8 +7,8 @@ export const pwaOptions: Partial<VitePWAOptions> = {
     enabled: false,
   },
   manifest: {
-    name: 'Hucha — Economía doméstica',
-    short_name: 'Hucha',
+    name: 'HuchApp — Economía doméstica',
+    short_name: 'HuchApp',
     description: 'Economía doméstica compartida, privada y offline-first para el hogar.',
     lang: 'es',
     start_url: '/',
