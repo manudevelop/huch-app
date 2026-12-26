@@ -16,7 +16,7 @@
 
 ## 4. Entrega por Pull Request y verificación CI
 
-- [ ] 4.1 Hacer commit y push en `feature/transactions-and-transfers`, abrir la Pull Request hacia `develop` enlazando el Issue del Slice 3 (`Closes #<n>`), y verificar mediante `gh pr checks` que el pipeline de CI (`typecheck`, `test`, `build`) finaliza en verde.
+- [x] 4.1 Hacer commit y push en `feature/transactions-and-transfers`, abrir la Pull Request hacia `develop` enlazando el Issue del Slice 3 (`Closes #<n>`), y verificar mediante `gh pr checks` que el pipeline de CI (`typecheck`, `test`, `build`) finaliza en verde.
 
 ## Workflow follow-up
 
