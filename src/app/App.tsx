@@ -17,6 +17,13 @@ import { HouseholdSettingsCard } from '../features/household/HouseholdSettingsCa
 import { HouseholdSetupForm } from '../features/household/HouseholdSetupForm';
 import type { Household } from '../features/household/householdRepository';
 import type { SetupHouseholdInput } from '../features/household/householdService';
+import type { VisibleTransaction } from '../features/transactions/transactionRepository';
+import type { TransactionFilters } from '../features/transactions/transactionService';
+import {
+  TransactionsPanel,
+  type CreateTransactionFormPayload,
+  type UpdateTransactionFormPayload,
+} from '../features/transactions/TransactionsPanel';
 import { ConnectivityBadge } from '../shared/connectivity/ConnectivityBadge';
 import { createBrowserAppServices, type AppServices } from './appServices';
 
@@ -24,7 +31,7 @@ export interface AppProps {
   servicesFactory?: () => Promise<AppServices>;
 }
 
-type AppTab = 'accounts' | 'categories' | 'household';
+type AppTab = 'transactions' | 'accounts' | 'categories' | 'household';
 
 export function App({ servicesFactory = createBrowserAppServices }: AppProps) {
   const [services, setServices] = useState<AppServices | null>(null);
@@ -32,9 +39,12 @@ export function App({ servicesFactory = createBrowserAppServices }: AppProps) {
   const [household, setHousehold] = useState<Household | null>(null);
   const [members, setMembers] = useState<Member[]>([]);
   const [activeUser, setActiveUser] = useState<Member | null>(null);
-  const [activeTab, setActiveTab] = useState<AppTab>('accounts');
+  const [activeTab, setActiveTab] = useState<AppTab>('transactions');
   const [accounts, setAccounts] = useState<Account[]>([]);
+  const [balances, setBalances] = useState<Record<string, number>>({});
   const [categories, setCategories] = useState<Category[]>([]);
+  const [transactions, setTransactions] = useState<VisibleTransaction[]>([]);
+  const [txFilters, setTxFilters] = useState<TransactionFilters>({});
   const [loading, setLoading] = useState(true);
 
   const loadBaseState = useCallback(async (svc: AppServices) => {
@@ -47,16 +57,30 @@ export function App({ servicesFactory = createBrowserAppServices }: AppProps) {
   }, []);
 
   const loadUserScopedData = useCallback(
-    async (svc: AppServices, householdId: string, viewerUserId: string) => {
+    async (
+      svc: AppServices,
+      householdId: string,
+      viewerUserId: string,
+      filters: TransactionFilters = {},
+    ) => {
       await svc.categoryService.ensureDefaultCategories(householdId);
-      const [loadedAccounts, loadedCategories] = await Promise.all([
-        svc.accountService.listVisibleAccounts(householdId, viewerUserId, {
-          includeArchived: true,
-        }),
-        svc.categoryService.listCategories(householdId, { includeArchived: true }),
-      ]);
+      const [loadedAccounts, loadedCategories, loadedTransactions, loadedBalances] =
+        await Promise.all([
+          svc.accountService.listVisibleAccounts(householdId, viewerUserId, {
+            includeArchived: true,
+          }),
+          svc.categoryService.listCategories(householdId, { includeArchived: true }),
+          svc.transactionService.listVisibleTransactions(
+            householdId,
+            viewerUserId,
+            filters,
+          ),
+          svc.transactionService.getVisibleAccountBalances(householdId, viewerUserId),
+        ]);
       setAccounts(loadedAccounts);
       setCategories(loadedCategories);
+      setTransactions(loadedTransactions);
+      setBalances(loadedBalances);
     },
     [],
   );
@@ -98,7 +122,10 @@ export function App({ servicesFactory = createBrowserAppServices }: AppProps) {
   function lockSession() {
     setActiveUser(null);
     setAccounts([]);
-    setActiveTab('accounts');
+    setBalances({});
+    setTransactions([]);
+    setTxFilters({});
+    setActiveTab('transactions');
   }
 
   async function handleSetupHousehold(input: SetupHouseholdInput) {
@@ -106,9 +133,10 @@ export function App({ servicesFactory = createBrowserAppServices }: AppProps) {
     const result = await services.householdService.setupHousehold(input);
     setHousehold(result.household);
     setMembers([result.firstMember]);
-    await loadUserScopedData(services, result.household.id, result.firstMember.id);
+    setTxFilters({});
+    await loadUserScopedData(services, result.household.id, result.firstMember.id, {});
     setActiveUser(result.firstMember);
-    setActiveTab('accounts');
+    setActiveTab('transactions');
   }
 
   async function handleAuthenticate(memberId: string, pin: string): Promise<boolean> {
@@ -117,9 +145,10 @@ export function App({ servicesFactory = createBrowserAppServices }: AppProps) {
     if (!member) {
       return false;
     }
-    await loadUserScopedData(services, household.id, member.id);
+    setTxFilters({});
+    await loadUserScopedData(services, household.id, member.id, {});
     setActiveUser(member);
-    setActiveTab('accounts');
+    setActiveTab('transactions');
     return true;
   }
 
@@ -170,14 +199,26 @@ export function App({ servicesFactory = createBrowserAppServices }: AppProps) {
     }
   }
 
-  async function refreshAccounts() {
+  async function refreshAccountsAndLedger(filtersOverride?: TransactionFilters) {
     if (!services || !household || !activeUser) return;
-    const list = await services.accountService.listVisibleAccounts(
-      household.id,
-      activeUser.id,
-      { includeArchived: true },
-    );
+    const activeFilters = filtersOverride ?? txFilters;
+    const [list, loadedTransactions, loadedBalances] = await Promise.all([
+      services.accountService.listVisibleAccounts(household.id, activeUser.id, {
+        includeArchived: true,
+      }),
+      services.transactionService.listVisibleTransactions(
+        household.id,
+        activeUser.id,
+        activeFilters,
+      ),
+      services.transactionService.getVisibleAccountBalances(
+        household.id,
+        activeUser.id,
+      ),
+    ]);
     setAccounts(list);
+    setTransactions(loadedTransactions);
+    setBalances(loadedBalances);
   }
 
   async function handleCreateAccount(payload: CreateAccountFormPayload) {
@@ -187,7 +228,7 @@ export function App({ servicesFactory = createBrowserAppServices }: AppProps) {
       creatorUserId: activeUser.id,
       ...payload,
     });
-    await refreshAccounts();
+    await refreshAccountsAndLedger();
   }
 
   async function handleUpdateAccount(payload: UpdateAccountFormPayload) {
@@ -196,19 +237,19 @@ export function App({ servicesFactory = createBrowserAppServices }: AppProps) {
       viewerUserId: activeUser.id,
       ...payload,
     });
-    await refreshAccounts();
+    await refreshAccountsAndLedger();
   }
 
   async function handleArchiveAccount(accountId: string) {
     if (!services || !activeUser) return;
     await services.accountService.archiveAccount(accountId, activeUser.id);
-    await refreshAccounts();
+    await refreshAccountsAndLedger();
   }
 
   async function handleRestoreAccount(accountId: string) {
     if (!services || !activeUser) return;
     await services.accountService.restoreAccount(accountId, activeUser.id);
-    await refreshAccounts();
+    await refreshAccountsAndLedger();
   }
 
   async function refreshCategories() {
@@ -232,6 +273,7 @@ export function App({ servicesFactory = createBrowserAppServices }: AppProps) {
     if (!services) return;
     await services.categoryService.renameCategory(categoryId, newName);
     await refreshCategories();
+    await refreshAccountsAndLedger();
   }
 
   async function handleArchiveCategory(categoryId: string) {
@@ -244,6 +286,36 @@ export function App({ servicesFactory = createBrowserAppServices }: AppProps) {
     if (!services) return;
     await services.categoryService.restoreCategory(categoryId);
     await refreshCategories();
+  }
+
+  function handleFiltersChange(nextFilters: TransactionFilters) {
+    setTxFilters(nextFilters);
+    void refreshAccountsAndLedger(nextFilters);
+  }
+
+  async function handleCreateTransaction(payload: CreateTransactionFormPayload) {
+    if (!services || !household || !activeUser) return;
+    await services.transactionService.createTransaction({
+      householdId: household.id,
+      actorUserId: activeUser.id,
+      ...payload,
+    });
+    await refreshAccountsAndLedger();
+  }
+
+  async function handleUpdateTransaction(payload: UpdateTransactionFormPayload) {
+    if (!services || !activeUser) return;
+    await services.transactionService.updateTransaction({
+      actorUserId: activeUser.id,
+      ...payload,
+    });
+    await refreshAccountsAndLedger();
+  }
+
+  async function handleDeleteTransaction(transactionId: string) {
+    if (!services || !activeUser) return;
+    await services.transactionService.deleteTransaction(transactionId, activeUser.id);
+    await refreshAccountsAndLedger();
   }
 
   return (
@@ -281,11 +353,12 @@ export function App({ servicesFactory = createBrowserAppServices }: AppProps) {
         {household && activeUser && (
           <nav
             aria-label="Secciones principales"
-            className="mx-auto max-w-4xl border-t border-slate-100 px-4 sm:px-6"
+            className="mx-auto max-w-4xl overflow-x-auto border-t border-slate-100 px-4 sm:px-6"
           >
             <div role="tablist" className="flex gap-1 py-1.5">
               {(
                 [
+                  { id: 'transactions', label: 'Movimientos' },
                   { id: 'accounts', label: 'Cuentas' },
                   { id: 'categories', label: 'Categorías' },
                   { id: 'household', label: 'Hogar' },
@@ -301,8 +374,8 @@ export function App({ servicesFactory = createBrowserAppServices }: AppProps) {
                     onClick={() => setActiveTab(tab.id)}
                     className={
                       selected
-                        ? 'rounded-lg bg-teal-700 px-3.5 py-1.5 text-sm font-semibold text-white'
-                        : 'rounded-lg px-3.5 py-1.5 text-sm font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+                        ? 'whitespace-nowrap rounded-lg bg-teal-700 px-3.5 py-1.5 text-sm font-semibold text-white'
+                        : 'whitespace-nowrap rounded-lg px-3.5 py-1.5 text-sm font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900'
                     }
                   >
                     {tab.label}
@@ -355,10 +428,26 @@ export function App({ servicesFactory = createBrowserAppServices }: AppProps) {
           />
         )}
 
+        {!loading && !initError && household && activeUser && activeTab === 'transactions' && (
+          <TransactionsPanel
+            currency={household.currency}
+            accounts={accounts}
+            balances={balances}
+            categories={categories}
+            transactions={transactions}
+            filters={txFilters}
+            onFiltersChange={handleFiltersChange}
+            onCreateTransaction={handleCreateTransaction}
+            onUpdateTransaction={handleUpdateTransaction}
+            onDeleteTransaction={handleDeleteTransaction}
+          />
+        )}
+
         {!loading && !initError && household && activeUser && activeTab === 'accounts' && (
           <AccountsPanel
             currency={household.currency}
             accounts={accounts}
+            balances={balances}
             onCreateAccount={handleCreateAccount}
             onUpdateAccount={handleUpdateAccount}
             onArchiveAccount={handleArchiveAccount}

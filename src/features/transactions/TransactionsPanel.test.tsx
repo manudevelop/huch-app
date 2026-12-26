@@ -1,0 +1,211 @@
+import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { describe, expect, it, vi } from 'vitest';
+import type { Account } from '../accounts/accountRepository';
+import type { Category } from '../categories/categoryRepository';
+import type { VisibleTransaction } from './transactionRepository';
+import { TransactionsPanel } from './TransactionsPanel';
+
+const accounts: Account[] = [
+  {
+    id: 'acc-shared',
+    householdId: 'hh-1',
+    name: 'Cuenta Casa',
+    type: 'checking',
+    visibility: 'shared',
+    ownerUserId: null,
+    initialBalanceCents: 100_000,
+    isArchived: false,
+    revision: 1,
+    createdAt: '2026-01-01T00:00:00Z',
+    updatedAt: '2026-01-01T00:00:00Z',
+  },
+  {
+    id: 'acc-personal',
+    householdId: 'hh-1',
+    name: 'Mi Ahorro',
+    type: 'savings',
+    visibility: 'personal',
+    ownerUserId: 'u-1',
+    initialBalanceCents: 50_000,
+    isArchived: false,
+    revision: 1,
+    createdAt: '2026-01-02T00:00:00Z',
+    updatedAt: '2026-01-02T00:00:00Z',
+  },
+];
+
+const categories: Category[] = [
+  {
+    id: 'cat-casa',
+    householdId: 'hh-1',
+    parentId: null,
+    name: 'Casa',
+    kind: 'expense',
+    isArchived: false,
+    revision: 1,
+    createdAt: '2026-01-01T00:00:00Z',
+    updatedAt: '2026-01-01T00:00:00Z',
+  },
+  {
+    id: 'cat-luz',
+    householdId: 'hh-1',
+    parentId: 'cat-casa',
+    name: 'Electricidad',
+    kind: 'expense',
+    isArchived: false,
+    revision: 1,
+    createdAt: '2026-01-01T00:00:01Z',
+    updatedAt: '2026-01-01T00:00:01Z',
+  },
+  {
+    id: 'cat-nomina',
+    householdId: 'hh-1',
+    parentId: null,
+    name: 'Ingresos',
+    kind: 'income',
+    isArchived: false,
+    revision: 1,
+    createdAt: '2026-01-01T00:00:02Z',
+    updatedAt: '2026-01-01T00:00:02Z',
+  },
+];
+
+const sampleTransactions: VisibleTransaction[] = [
+  {
+    id: 'tx-1',
+    householdId: 'hh-1',
+    type: 'expense',
+    accountId: 'acc-shared',
+    accountName: 'Cuenta Casa',
+    isAccountMasked: false,
+    counterpartAccountId: null,
+    counterpartAccountName: null,
+    isCounterpartMasked: false,
+    amountCents: 4590,
+    categoryId: 'cat-luz',
+    categoryName: 'Electricidad',
+    parentCategoryName: 'Casa',
+    transactionDate: '2026-12-20',
+    description: 'Factura luz',
+    createdByUserId: 'u-1',
+    createdByUserName: 'Ana',
+    recordedAt: '2026-12-20T18:30:00Z',
+    revision: 1,
+    canMutate: true,
+  },
+  {
+    id: 'tx-masked',
+    householdId: 'hh-1',
+    type: 'transfer',
+    accountId: null,
+    accountName: 'Cuenta personal (privada)',
+    isAccountMasked: true,
+    counterpartAccountId: 'acc-shared',
+    counterpartAccountName: 'Cuenta Casa',
+    isCounterpartMasked: false,
+    amountCents: 50_000,
+    categoryId: null,
+    categoryName: null,
+    parentCategoryName: null,
+    transactionDate: '2026-12-21',
+    description: 'Aporte mensual',
+    createdByUserId: 'u-2',
+    createdByUserName: 'Luis',
+    recordedAt: '2026-12-21T09:00:00Z',
+    revision: 1,
+    canMutate: false,
+  },
+];
+
+describe('TransactionsPanel', () => {
+  it('permite crear gasto y transferencia, filtrar, editar/eliminar los editables y oculta acciones en enmascarados', async () => {
+    const user = userEvent.setup();
+    const onCreateTransaction = vi.fn().mockResolvedValue(undefined);
+    const onUpdateTransaction = vi.fn().mockResolvedValue(undefined);
+    const onDeleteTransaction = vi.fn().mockResolvedValue(undefined);
+    const onFiltersChange = vi.fn();
+
+    render(
+      <TransactionsPanel
+        currency="EUR"
+        accounts={accounts}
+        balances={{ 'acc-shared': 145_410, 'acc-personal': 50_000 }}
+        categories={categories}
+        transactions={sampleTransactions}
+        filters={{}}
+        onFiltersChange={onFiltersChange}
+        onCreateTransaction={onCreateTransaction}
+        onUpdateTransaction={onUpdateTransaction}
+        onDeleteTransaction={onDeleteTransaction}
+      />,
+    );
+
+    // Muestra autoría, categoría jerárquica y transferencia enmascarada sin botones de mutación
+    expect(screen.getByText('Factura luz')).toBeInTheDocument();
+    expect(screen.getByText(/registrado por ana/i)).toBeInTheDocument();
+    expect(
+      screen.getByText(/casa · electricidad/i, { selector: 'span' }),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/cuenta personal \(privada\)/i)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /editar aporte mensual/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /eliminar aporte mensual/i })).not.toBeInTheDocument();
+
+    // Alta de gasto
+    await user.type(screen.getByLabelText(/^importe/i), '32,50');
+    await user.selectOptions(screen.getByLabelText(/^cuenta$/i), 'acc-shared');
+    await user.selectOptions(screen.getByLabelText(/^categoría$/i), 'cat-luz');
+    const dateInput = screen.getByLabelText(/^fecha$/i);
+    await user.clear(dateInput);
+    await user.type(dateInput, '2026-12-27');
+    await user.type(screen.getByLabelText(/descripción/i), 'Recibo extra');
+    await user.click(screen.getByRole('button', { name: /registrar movimiento/i }));
+
+    expect(onCreateTransaction).toHaveBeenCalledWith({
+      type: 'expense',
+      accountId: 'acc-shared',
+      counterpartAccountId: null,
+      amountCents: 3250,
+      categoryId: 'cat-luz',
+      transactionDate: '2026-12-27',
+      description: 'Recibo extra',
+    });
+
+    // Cambiar a modo Transferencia y registrar
+    await user.selectOptions(screen.getByLabelText(/tipo de movimiento/i), 'transfer');
+    await user.type(screen.getByLabelText(/^importe/i), '100');
+    await user.selectOptions(screen.getByLabelText(/cuenta origen/i), 'acc-personal');
+    await user.selectOptions(screen.getByLabelText(/cuenta destino/i), 'acc-shared');
+    await user.click(screen.getByRole('button', { name: /registrar movimiento/i }));
+
+    expect(onCreateTransaction).toHaveBeenCalledWith(
+      expect.objectContaining({
+        type: 'transfer',
+        accountId: 'acc-personal',
+        counterpartAccountId: 'acc-shared',
+        amountCents: 10_000,
+        categoryId: null,
+      }),
+    );
+
+    // Filtrar por categoría padre
+    await user.selectOptions(screen.getByLabelText(/filtrar por categoría/i), 'cat-casa');
+    expect(onFiltersChange).toHaveBeenCalledWith({ categoryId: 'cat-casa' });
+
+    // Editar y eliminar movimiento editable
+    await user.click(screen.getByRole('button', { name: /editar factura luz/i }));
+    const editAmount = screen.getByLabelText(/editar importe/i);
+    await user.clear(editAmount);
+    await user.type(editAmount, '50.00');
+    await user.click(screen.getByRole('button', { name: /guardar movimiento/i }));
+    expect(onUpdateTransaction).toHaveBeenCalledWith(
+      expect.objectContaining({
+        transactionId: 'tx-1',
+        amountCents: 5000,
+      }),
+    );
+
+    await user.click(screen.getByRole('button', { name: /eliminar factura luz/i }));
+    expect(onDeleteTransaction).toHaveBeenCalledWith('tx-1');
+  });
+});

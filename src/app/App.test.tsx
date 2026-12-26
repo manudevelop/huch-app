@@ -84,7 +84,7 @@ describe('App', () => {
     expect(screen.getByRole('status')).toHaveTextContent(/en línea/i);
   });
 
-  it('completa el flujo onboarding -> cuentas compartida/personal -> categorías -> cambio de usuario con aislamiento real', async () => {
+  it('completa el flujo onboarding -> cuentas -> gastos/transferencias -> cambio de usuario con privacidad y filtro jerárquico', async () => {
     setNavigatorOnline(true);
     const user = userEvent.setup();
 
@@ -99,53 +99,98 @@ describe('App', () => {
     await user.type(screen.getByLabelText(/^tu pin/i), '1234');
     await user.click(screen.getByRole('button', { name: /crear hogar/i }));
 
-    // 2. Sesión iniciada con Ana en pestaña Cuentas
+    // 2. Sesión iniciada con Ana (pestaña Movimientos activa por defecto)
     expect(await screen.findByText(/sesión: ana/i)).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: /movimientos/i })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
 
-    // Crea cuenta compartida y cuenta personal de Ana
+    // 3. Pestaña Cuentas: crear Cuenta Casa (1000 EUR) y Ahorro Secreto Ana (800 EUR)
+    await user.click(screen.getByRole('tab', { name: /cuentas/i }));
     await user.type(screen.getByLabelText(/nombre de la cuenta/i), 'Cuenta Casa');
     await user.selectOptions(screen.getByLabelText(/visibilidad/i), 'shared');
+    const balInput1 = screen.getByLabelText(/saldo inicial/i);
+    await user.clear(balInput1);
+    await user.type(balInput1, '1000');
     await user.click(screen.getByRole('button', { name: /crear cuenta/i }));
     expect(await screen.findByText('Cuenta Casa')).toBeInTheDocument();
 
     await user.type(screen.getByLabelText(/nombre de la cuenta/i), 'Ahorro Secreto Ana');
     await user.selectOptions(screen.getByLabelText(/visibilidad/i), 'personal');
+    const balInput2 = screen.getByLabelText(/saldo inicial/i);
+    await user.clear(balInput2);
+    await user.type(balInput2, '800');
     await user.click(screen.getByRole('button', { name: /crear cuenta/i }));
     expect(await screen.findByText('Ahorro Secreto Ana')).toBeInTheDocument();
 
-    // 3. Pestaña Categorías: catálogo inicial cargado + añadir subcategoría en Casa
-    await user.click(screen.getByRole('tab', { name: /categorías/i }));
-    expect(await screen.findByText('Casa')).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: /añadir subcategoría a casa/i }));
-    await user.type(screen.getByLabelText(/nueva subcategoría para casa/i), 'Calefacción');
-    await user.click(screen.getByRole('button', { name: /guardar subcategoría/i }));
-    expect(await screen.findByText('Calefacción')).toBeInTheDocument();
+    // 4. Pestaña Movimientos: Ana registra gasto en Cuenta Casa (50 EUR en Electricidad),
+    // gasto personal en Ahorro Secreto Ana (20 EUR), y transferencia personal -> compartida (200 EUR)
+    await user.click(screen.getByRole('tab', { name: /movimientos/i }));
+    await user.type(screen.getByLabelText(/^importe/i), '50');
+    const catSelect = screen.getByLabelText(/^categoría$/i);
+    const luzOption = Array.from(catSelect.querySelectorAll('option')).find((opt) =>
+      opt.textContent?.includes('Electricidad'),
+    )!;
+    await user.selectOptions(catSelect, luzOption.value);
+    await user.type(screen.getByLabelText(/descripción/i), 'Recibo luz');
+    await user.click(screen.getByRole('button', { name: /registrar movimiento/i }));
+    expect(await screen.findByText('Recibo luz')).toBeInTheDocument();
 
-    // 4. Pestaña Hogar: añadir segundo miembro (Luis)
+    // Gasto personal secreto de Ana
+    const accSelect = screen.getByLabelText(/^cuenta$/i);
+    const personalAccOption = Array.from(accSelect.querySelectorAll('option')).find((opt) =>
+      opt.textContent === 'Ahorro Secreto Ana',
+    )!;
+    const sharedAccOption = Array.from(accSelect.querySelectorAll('option')).find((opt) =>
+      opt.textContent === 'Cuenta Casa',
+    )!;
+    await user.type(screen.getByLabelText(/^importe/i), '20');
+    await user.selectOptions(accSelect, personalAccOption.value);
+    await user.type(screen.getByLabelText(/descripción/i), 'Capricho privado');
+    await user.click(screen.getByRole('button', { name: /registrar movimiento/i }));
+    expect(await screen.findByText('Capricho privado')).toBeInTheDocument();
+
+    // Transferencia 200 EUR desde Ahorro Secreto Ana -> Cuenta Casa
+    await user.selectOptions(screen.getByLabelText(/tipo de movimiento/i), 'transfer');
+    await user.type(screen.getByLabelText(/^importe/i), '200');
+    await user.selectOptions(screen.getByLabelText(/cuenta origen/i), personalAccOption.value);
+    await user.selectOptions(screen.getByLabelText(/cuenta destino/i), sharedAccOption.value);
+    await user.type(screen.getByLabelText(/descripción/i), 'Aporte de Ana');
+    await user.click(screen.getByRole('button', { name: /registrar movimiento/i }));
+    expect(await screen.findByText('Aporte de Ana')).toBeInTheDocument();
+
+    // 5. Pestaña Hogar: añadir segundo miembro (Luis)
     await user.click(screen.getByRole('tab', { name: /hogar/i }));
     await user.type(screen.getByLabelText(/nombre del nuevo miembro/i), 'Luis');
     await user.type(screen.getByLabelText(/pin inicial/i), '5678');
     await user.click(screen.getByRole('button', { name: /añadir miembro/i }));
     expect(await screen.findByText('Luis')).toBeInTheDocument();
 
-    // 5. Cambio rápido de usuario -> login como Luis con PIN
+    // 6. Cambio rápido de usuario -> login como Luis con PIN
     await user.click(screen.getByRole('button', { name: /cambiar usuario/i }));
-    expect(
-      await screen.findByRole('heading', { name: /¿quién entra en casa ruiz\?/i }),
-    ).toBeInTheDocument();
-
-    await user.click(screen.getByRole('button', { name: /luis/i }));
+    await user.click(await screen.findByRole('button', { name: /luis/i }));
     await user.type(screen.getByLabelText(/pin de luis/i), '5678');
     await user.click(screen.getByRole('button', { name: /entrar/i }));
 
     expect(await screen.findByText(/sesión: luis/i)).toBeInTheDocument();
 
-    // 6. Luis ve Cuenta Casa pero NUNCA la cuenta personal de Ana
-    expect(await screen.findByText('Cuenta Casa')).toBeInTheDocument();
+    // 7. Luis ve saldo actualizado de Cuenta Casa (1000 - 50 + 200 = 1150,00 EUR)
+    expect(await screen.findByText(/1\.?150,00/)).toBeInTheDocument();
+    // Luis ve Recibo luz y Aporte de Ana con origen enmascarado, pero NUNCA la cuenta personal ni el gasto personal de Ana
+    expect(screen.getByText('Recibo luz')).toBeInTheDocument();
+    expect(screen.getByText('Aporte de Ana')).toBeInTheDocument();
+    expect(screen.getByText(/cuenta personal \(privada\)/i)).toBeInTheDocument();
     expect(screen.queryByText('Ahorro Secreto Ana')).not.toBeInTheDocument();
+    expect(screen.queryByText('Capricho privado')).not.toBeInTheDocument();
 
-    // 7. Luis sí ve la subcategoría compartida "Calefacción" creada por Ana
-    await user.click(screen.getByRole('tab', { name: /categorías/i }));
-    expect(await screen.findByText('Calefacción')).toBeInTheDocument();
+    // 8. Filtrar por categoría padre "Casa" devuelve "Recibo luz" (hija Electricidad) y oculta la transferencia
+    const filterCatSelect = screen.getByLabelText(/filtrar por categoría/i);
+    const casaParentOption = Array.from(filterCatSelect.querySelectorAll('option')).find(
+      (opt) => opt.textContent === 'Casa (general)',
+    )!;
+    await user.selectOptions(filterCatSelect, casaParentOption.value);
+    expect(await screen.findByText('Recibo luz')).toBeInTheDocument();
+    expect(screen.queryByText('Aporte de Ana')).not.toBeInTheDocument();
   });
 });
