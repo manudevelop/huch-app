@@ -55,17 +55,31 @@ describe('PWA y configuración de Cloudflare Pages', () => {
     expect(patterns.some((pattern) => pattern.includes('wasm'))).toBe(true);
   });
 
-  it('incluye configuración base de Cloudflare Pages sin COEP prematuro', () => {
+  it('incluye configuración base de Cloudflare Workers sin COEP prematuro ni _redirects con bucle', () => {
     const headersPath = resolve(projectRoot, 'public/_headers');
     const redirectsPath = resolve(projectRoot, 'public/_redirects');
+    const wranglerPath = resolve(projectRoot, 'wrangler.jsonc');
 
     expect(existsSync(headersPath)).toBe(true);
-    expect(existsSync(redirectsPath)).toBe(true);
+    expect(existsSync(redirectsPath)).toBe(false);
+    expect(existsSync(wranglerPath)).toBe(true);
 
     const headersContent = readFileSync(headersPath, 'utf-8');
     expect(headersContent).not.toMatch(/Cross-Origin-Embedder-Policy/i);
 
-    const redirectsContent = readFileSync(redirectsPath, 'utf-8');
-    expect(redirectsContent).toContain('/index.html 200');
+    const wranglerConfig = JSON.parse(readFileSync(wranglerPath, 'utf-8')) as {
+      name?: string;
+      main?: string;
+      assets?: {
+        directory?: string;
+        not_found_handling?: string;
+        run_worker_first?: string[];
+      };
+    };
+    expect(wranglerConfig.name).toBe('huch-app');
+    expect(wranglerConfig.main).toBe('functions/worker.ts');
+    expect(wranglerConfig.assets?.directory).toBe('./dist');
+    expect(wranglerConfig.assets?.not_found_handling).toBe('single-page-application');
+    expect(wranglerConfig.assets?.run_worker_first).toContain('/api/*');
   });
 });
