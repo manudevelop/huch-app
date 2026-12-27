@@ -31,6 +31,7 @@ describe('SQLite local y migraciones versionadas', () => {
     expect(tableNames).toContain('accounts');
     expect(tableNames).toContain('categories');
     expect(tableNames).toContain('transactions');
+    expect(tableNames).toContain('receipts');
 
     const applied = await db.query<{ version: number; name: string }>(
       'SELECT version, name FROM schema_migrations ORDER BY version',
@@ -39,6 +40,7 @@ describe('SQLite local y migraciones versionadas', () => {
       { version: 1, name: '001_household_and_users' },
       { version: 2, name: '002_accounts_and_categories' },
       { version: 3, name: '003_transactions' },
+      { version: 4, name: '004_receipts' },
     ]);
   });
 
@@ -64,19 +66,112 @@ describe('SQLite local y migraciones versionadas', () => {
     const applied = await db.query<{ version: number }>(
       'SELECT version FROM schema_migrations',
     );
-    expect(applied).toHaveLength(3);
+    expect(applied).toHaveLength(4);
   });
 
-  it('aplica solo la migración 003 sobre una BD que ya tenía aplicadas 001 y 002', async () => {
+  it('aplica solo la migración 004 sobre una BD que ya tenía aplicadas 001, 002 y 003', async () => {
     db = await createInMemorySqliteExecutor();
-    await runMigrations(db, [MIGRATIONS[0], MIGRATIONS[1]]);
+    await runMigrations(db, [MIGRATIONS[0], MIGRATIONS[1], MIGRATIONS[2]]);
 
     await runMigrations(db);
 
     const applied = await db.query<{ version: number }>(
       'SELECT version FROM schema_migrations ORDER BY version',
     );
-    expect(applied.map((r) => r.version)).toEqual([1, 2, 3]);
+    expect(applied.map((r) => r.version)).toEqual([1, 2, 3, 4]);
+  });
+
+  it('hace cumplir las restricciones e índice único parcial de receipts (máx. 1 ticket activo por movimiento)', async () => {
+    db = await createInMemorySqliteExecutor();
+    await runMigrations(db);
+
+    await db.exec(
+      `INSERT INTO household (
+        id, name, currency, kdf_salt, kdf_iterations,
+        key_check_ciphertext, key_check_iv, revision, created_at, updated_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      ['hh-1', 'Casa', 'EUR', 'salt', 1000, 'cipher', 'iv', 1, '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z'],
+    );
+    await db.exec(
+      `INSERT INTO users (
+        id, household_id, name, pin_hash, pin_salt, pin_iterations,
+        is_active, revision, created_at, updated_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      ['u-1', 'hh-1', 'Ana', 'hash', 'salt', 1000, 1, 1, '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z'],
+    );
+    await db.exec(
+      `INSERT INTO accounts (
+        id, household_id, name, type, visibility, owner_user_id,
+        initial_balance_cents, is_archived, revision, created_at, updated_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      ['acc-1', 'hh-1', 'Casa', 'checking', 'shared', null, 0, 0, 1, '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z'],
+    );
+    await db.exec(
+      `INSERT INTO transactions (
+        id, household_id, type, account_id, counterpart_account_id,
+        amount_cents, category_id, transaction_date, description,
+        created_by_user_id, recorded_at, is_deleted, revision, created_at, updated_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      ['tx-1', 'hh-1', 'expense', 'acc-1', null, 1500, null, '2026-12-27', 'Pan', 'u-1', '2026-12-27T00:00:00Z', 0, 1, '2026-12-27T00:00:00Z', '2026-12-27T00:00:00Z'],
+    );
+
+    // byte_size = 0 -> falla CHECK
+    await expect(
+      db.exec(
+        `INSERT INTO receipts (
+          id, household_id, transaction_id, mime_type, byte_size, encrypted_byte_size,
+          width, height, sha256, local_status, is_deleted, revision, created_at, updated_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        ['r-bad', 'hh-1', 'tx-1', 'image/webp', 0, 100, 800, 600, 'abc', 'local_only', 0, 1, '2026-12-27T00:00:00Z', '2026-12-27T00:00:00Z'],
+      ),
+    ).rejects.toThrow();
+
+    // local_status inválido -> falla CHECK
+    await expect(
+      db.exec(
+        `INSERT INTO receipts (
+          id, household_id, transaction_id, mime_type, byte_size, encrypted_byte_size,
+          width, height, sha256, local_status, is_deleted, revision, created_at, updated_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        ['r-bad-status', 'hh-1', 'tx-1', 'image/webp', 500, 529, 800, 600, 'abc', 'unknown', 0, 1, '2026-12-27T00:00:00Z', '2026-12-27T00:00:00Z'],
+      ),
+    ).rejects.toThrow();
+
+    // Ticket activo 1 -> OK
+    await db.exec(
+      `INSERT INTO receipts (
+        id, household_id, transaction_id, mime_type, byte_size, encrypted_byte_size,
+        width, height, sha256, local_status, is_deleted, revision, created_at, updated_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      ['r-1', 'hh-1', 'tx-1', 'image/webp', 500, 529, 800, 600, 'abc', 'local_only', 0, 1, '2026-12-27T00:00:00Z', '2026-12-27T00:00:00Z'],
+    );
+
+    // Segundo ticket activo en el mismo movimiento -> falla índice único parcial
+    await expect(
+      db.exec(
+        `INSERT INTO receipts (
+          id, household_id, transaction_id, mime_type, byte_size, encrypted_byte_size,
+          width, height, sha256, local_status, is_deleted, revision, created_at, updated_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        ['r-2', 'hh-1', 'tx-1', 'image/webp', 600, 629, 800, 600, 'def', 'local_only', 0, 1, '2026-12-27T00:00:00Z', '2026-12-27T00:00:00Z'],
+      ),
+    ).rejects.toThrow();
+
+    // Tras baja lógica de r-1 -> se permite insertar nuevo ticket activo r-2
+    await db.exec('UPDATE receipts SET is_deleted = 1 WHERE id = ?', ['r-1']);
+    await db.exec(
+      `INSERT INTO receipts (
+        id, household_id, transaction_id, mime_type, byte_size, encrypted_byte_size,
+        width, height, sha256, local_status, is_deleted, revision, created_at, updated_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      ['r-2', 'hh-1', 'tx-1', 'image/webp', 600, 629, 800, 600, 'def', 'local_only', 0, 1, '2026-12-27T00:00:00Z', '2026-12-27T00:00:00Z'],
+    );
+
+    const active = await db.query<{ id: string }>(
+      'SELECT id FROM receipts WHERE transaction_id = ? AND is_deleted = 0',
+      ['tx-1'],
+    );
+    expect(active).toEqual([{ id: 'r-2' }]);
   });
 
   it('hace cumplir los CHECK de transactions (importe positivo y reglas de transferencia)', async () => {

@@ -1,10 +1,15 @@
 import type { SqlExecutor } from '../../infrastructure/db/types';
+import type { ReceiptBlobStore } from '../../infrastructure/storage/receiptBlobStore';
 import { findVisibleAccountById } from '../accounts/accountRepository';
 import {
   findCategoryById,
   listCategoryRecords,
 } from '../categories/categoryRepository';
 import { expandCategoryIds } from '../categories/categoryService';
+import {
+  findActiveReceiptByTransactionId,
+  softDeleteReceiptRecord,
+} from '../receipts/receiptRepository';
 import {
   findTransactionById,
   findVisibleTransactionById,
@@ -78,7 +83,10 @@ function validateAmount(amountCents: number): void {
   }
 }
 
-export function createTransactionService(db: SqlExecutor): TransactionService {
+export function createTransactionService(
+  db: SqlExecutor,
+  receiptBlobStore?: ReceiptBlobStore,
+): TransactionService {
   async function validateCategoryForType(
     householdId: string,
     type: TransactionType,
@@ -315,7 +323,20 @@ export function createTransactionService(db: SqlExecutor): TransactionService {
         }
       }
 
-      await softDeleteTransactionRecord(db, existing.id, new Date().toISOString());
+      const now = new Date().toISOString();
+      let deletedReceiptId: string | null = null;
+      await db.transaction(async (tx) => {
+        const activeReceipt = await findActiveReceiptByTransactionId(tx, existing.id);
+        if (activeReceipt) {
+          deletedReceiptId = activeReceipt.id;
+          await softDeleteReceiptRecord(tx, activeReceipt.id, now);
+        }
+        await softDeleteTransactionRecord(tx, existing.id, now);
+      });
+
+      if (deletedReceiptId && receiptBlobStore) {
+        await receiptBlobStore.delete(deletedReceiptId);
+      }
     },
 
     async getVisibleAccountBalances(

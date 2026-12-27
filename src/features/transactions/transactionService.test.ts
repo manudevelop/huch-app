@@ -1,11 +1,15 @@
 import { afterEach, describe, expect, it } from 'vitest';
+import { createMemoryKeyVault } from '../../infrastructure/crypto/keyVault';
 import { runMigrations } from '../../infrastructure/db/migrations';
 import { createInMemorySqliteExecutor } from '../../infrastructure/db/sqliteMemory';
 import type { SqlExecutor } from '../../infrastructure/db/types';
+import { createMemoryReceiptBlobStore } from '../../infrastructure/storage/receiptBlobStore';
 import { createAccountService } from '../accounts/accountService';
 import { createMemberService } from '../auth/memberService';
 import { createCategoryService } from '../categories/categoryService';
 import { createHouseholdService } from '../household/householdService';
+import { blobToUint8Array } from '../receipts/imageCompressor';
+import { createReceiptService } from '../receipts/receiptService';
 import { createTransactionService } from './transactionService';
 
 const FAST_CRYPTO = { masterKeyIterations: 1000, pinIterations: 1000 };
@@ -23,11 +27,28 @@ describe('transactionService', () => {
   async function setupFixture() {
     db = await createInMemorySqliteExecutor();
     await runMigrations(db);
-    const householdService = createHouseholdService(db, FAST_CRYPTO);
+    const keyVault = createMemoryKeyVault();
+    const blobStore = createMemoryReceiptBlobStore();
+    const householdService = createHouseholdService(db, FAST_CRYPTO, keyVault);
     const memberService = createMemberService(db, { pinIterations: 1000 });
     const accountService = createAccountService(db);
     const categoryService = createCategoryService(db);
-    const transactionService = createTransactionService(db);
+    const transactionService = createTransactionService(db, blobStore);
+    const receiptService = createReceiptService({
+      db,
+      blobStore,
+      compressor: {
+        async compress(file) {
+          return {
+            bytes: await blobToUint8Array(file),
+            mimeType: 'image/webp',
+            width: 400,
+            height: 300,
+          };
+        },
+      },
+      getMasterKey: () => householdService.getMasterKey(),
+    });
 
     const { household, firstMember: ana } = await householdService.setupHousehold({
       householdName: 'Casa Ruiz',
@@ -92,6 +113,8 @@ describe('transactionService', () => {
       alquiler,
       supermercado,
       nomina,
+      blobStore,
+      receiptService,
       transactionService,
     };
   }
@@ -349,5 +372,43 @@ describe('transactionService', () => {
       [txAlquiler.id],
     );
     expect(raw).toEqual([{ is_deleted: 1 }]);
+  });
+
+  it('expone receiptId en VisibleTransaction y aplica baja lógica en cascada al ticket y su blob al borrar el movimiento', async () => {
+    const f = await setupFixture();
+    const tx = await f.transactionService.createTransaction({
+      householdId: f.household.id,
+      actorUserId: f.ana.id,
+      type: 'expense',
+      accountId: f.sharedAccount.id,
+      amountCents: 3200,
+      transactionDate: '2026-12-27',
+      description: 'Compra con ticket',
+    });
+
+    expect(tx.receiptId).toBeNull();
+
+    const receipt = await f.receiptService.attachReceipt({
+      transactionId: tx.id,
+      actorUserId: f.ana.id,
+      file: new Blob([new Uint8Array([1, 2, 3, 4])], { type: 'image/jpeg' }),
+    });
+
+    const visible = await f.transactionService.listVisibleTransactions(
+      f.household.id,
+      f.ana.id,
+    );
+    expect(visible[0]?.receiptId).toBe(receipt.id);
+    await expect(f.blobStore.has(receipt.id)).resolves.toBe(true);
+
+    // Eliminar lógicamente el movimiento debe eliminar lógicamente el ticket y limpiar el blob
+    await f.transactionService.deleteTransaction(tx.id, f.ana.id);
+
+    const rawReceipts = await f.db.query<{ is_deleted: number; revision: number }>(
+      'SELECT is_deleted, revision FROM receipts WHERE id = ?',
+      [receipt.id],
+    );
+    expect(rawReceipts).toEqual([{ is_deleted: 1, revision: 2 }]);
+    await expect(f.blobStore.has(receipt.id)).resolves.toBe(false);
   });
 });

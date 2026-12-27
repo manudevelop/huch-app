@@ -118,6 +118,35 @@ export const MIGRATIONS: readonly Migration[] = [
         ON transactions(category_id, is_deleted);
     `,
   },
+  {
+    version: 4,
+    name: '004_receipts',
+    sql: `
+      CREATE TABLE receipts (
+        id TEXT PRIMARY KEY,
+        household_id TEXT NOT NULL REFERENCES household(id),
+        transaction_id TEXT NOT NULL REFERENCES transactions(id),
+        mime_type TEXT NOT NULL,
+        byte_size INTEGER NOT NULL CHECK (byte_size > 0),
+        encrypted_byte_size INTEGER NOT NULL CHECK (encrypted_byte_size > 0),
+        width INTEGER CHECK (width IS NULL OR width > 0),
+        height INTEGER CHECK (height IS NULL OR height > 0),
+        sha256 TEXT NOT NULL,
+        local_status TEXT NOT NULL DEFAULT 'local_only'
+          CHECK (local_status IN ('local_only', 'synced', 'pending_download')),
+        is_deleted INTEGER NOT NULL DEFAULT 0 CHECK (is_deleted IN (0, 1)),
+        revision INTEGER NOT NULL DEFAULT 1,
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL
+      );
+
+      CREATE UNIQUE INDEX idx_receipts_active_transaction
+        ON receipts(transaction_id) WHERE is_deleted = 0;
+
+      CREATE INDEX idx_receipts_household_deleted
+        ON receipts(household_id, is_deleted);
+    `,
+  },
 ];
 
 export async function runMigrations(

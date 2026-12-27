@@ -1,5 +1,10 @@
 import {
+  createMemoryKeyVault,
+  type KeyVault,
+} from '../../infrastructure/crypto/keyVault';
+import {
   createMasterKeyCheck,
+  deriveMasterKey,
   verifyMasterKey,
 } from '../../infrastructure/crypto/masterKey';
 import { hashPin, isValidPinFormat } from '../../infrastructure/crypto/pinHash';
@@ -43,6 +48,9 @@ export interface HouseholdService {
   getHousehold(): Promise<Household | null>;
   setupHousehold(input: SetupHouseholdInput): Promise<SetupHouseholdResult>;
   verifyPassphrase(passphrase: string): Promise<boolean>;
+  hasUnlockedMasterKey(): Promise<boolean>;
+  getMasterKey(): Promise<CryptoKey | null>;
+  unlockMasterKey(passphrase: string): Promise<boolean>;
   updateHouseholdName(newName: string): Promise<Household>;
 }
 
@@ -51,6 +59,7 @@ const MIN_MASTER_KEY_LENGTH = 8;
 export function createHouseholdService(
   db: SqlExecutor,
   cryptoConfig: HouseholdCryptoConfig = {},
+  keyVault: KeyVault = createMemoryKeyVault(),
 ): HouseholdService {
   return {
     async getHousehold(): Promise<Household | null> {
@@ -130,6 +139,13 @@ export function createHouseholdService(
         await insertMemberRecord(tx, memberRecord);
       });
 
+      const derivedKey = await deriveMasterKey(
+        input.masterPassphrase,
+        keyCheck.salt,
+        keyCheck.iterations,
+      );
+      await keyVault.saveKey(householdRecord.id, derivedKey);
+
       return {
         household: toPublicHousehold(householdRecord),
         firstMember: toPublicMember(memberRecord),
@@ -147,6 +163,46 @@ export function createHouseholdService(
         ciphertext: record.keyCheckCiphertext,
         iv: record.keyCheckIv,
       });
+    },
+
+    async hasUnlockedMasterKey(): Promise<boolean> {
+      const record = await findHouseholdRecord(db);
+      if (!record) {
+        return false;
+      }
+      const key = await keyVault.loadKey(record.id);
+      return key !== null;
+    },
+
+    async getMasterKey(): Promise<CryptoKey | null> {
+      const record = await findHouseholdRecord(db);
+      if (!record) {
+        return null;
+      }
+      return keyVault.loadKey(record.id);
+    },
+
+    async unlockMasterKey(passphrase: string): Promise<boolean> {
+      const record = await findHouseholdRecord(db);
+      if (!record) {
+        return false;
+      }
+      const valid = await verifyMasterKey(passphrase, {
+        salt: record.kdfSalt,
+        iterations: record.kdfIterations,
+        ciphertext: record.keyCheckCiphertext,
+        iv: record.keyCheckIv,
+      });
+      if (!valid) {
+        return false;
+      }
+      const key = await deriveMasterKey(
+        passphrase,
+        record.kdfSalt,
+        record.kdfIterations,
+      );
+      await keyVault.saveKey(record.id, key);
+      return true;
     },
 
     async updateHouseholdName(newName: string): Promise<Household> {

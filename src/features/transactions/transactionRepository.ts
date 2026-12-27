@@ -40,6 +40,7 @@ export interface VisibleTransaction {
   createdByUserName: string;
   recordedAt: string;
   revision: number;
+  receiptId: string | null;
   canMutate: boolean;
 }
 
@@ -73,6 +74,7 @@ interface RawJoinedTransactionRow extends Record<string, unknown> {
   created_by_user_name: string;
   recorded_at: string;
   revision: number;
+  receipt_id: string | null;
 }
 
 interface RawTransactionRow extends Record<string, unknown> {
@@ -149,6 +151,7 @@ function projectVisibleRow(
     createdByUserName: row.created_by_user_name,
     recordedAt: row.recorded_at,
     revision: row.revision,
+    receiptId: row.receipt_id,
     canMutate: canSeeAccount && canSeeCounterpart,
   };
 }
@@ -175,12 +178,14 @@ const BASE_JOIN_SELECT = `
     t.created_by_user_id,
     u.name AS created_by_user_name,
     t.recorded_at,
-    t.revision
+    t.revision,
+    r.id AS receipt_id
   FROM transactions t
   JOIN accounts a1 ON a1.id = t.account_id
   LEFT JOIN accounts a2 ON a2.id = t.counterpart_account_id
   LEFT JOIN categories c ON c.id = t.category_id
   LEFT JOIN categories pc ON pc.id = c.parent_id
+  LEFT JOIN receipts r ON r.transaction_id = t.id AND r.is_deleted = 0
   JOIN users u ON u.id = t.created_by_user_id
 `;
 

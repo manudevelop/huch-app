@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
+import { createMemoryKeyVault } from '../../infrastructure/crypto/keyVault';
 import { runMigrations } from '../../infrastructure/db/migrations';
 import { createInMemorySqliteExecutor } from '../../infrastructure/db/sqliteMemory';
 import type { SqlExecutor } from '../../infrastructure/db/types';
@@ -19,9 +20,11 @@ describe('householdService', () => {
   async function setup() {
     db = await createInMemorySqliteExecutor();
     await runMigrations(db);
+    const keyVault = createMemoryKeyVault();
     return {
       db,
-      service: createHouseholdService(db, FAST_CRYPTO),
+      keyVault,
+      service: createHouseholdService(db, FAST_CRYPTO, keyVault),
     };
   }
 
@@ -136,5 +139,39 @@ describe('householdService', () => {
     await expect(service.verifyPassphrase('clave-maestra-segura')).resolves.toBe(true);
 
     await expect(service.updateHouseholdName('   ')).rejects.toThrow(/nombre del hogar/i);
+  });
+
+  it('guarda la CryptoKey no exportable en KeyVault al crear el hogar y permite desbloquearla en dispositivos previos', async () => {
+    const { service, keyVault } = await setup();
+
+    const { household } = await service.setupHousehold({
+      householdName: 'Casa Segura',
+      currency: 'EUR',
+      masterPassphrase: 'clave-hogar-2026',
+      masterPassphraseConfirm: 'clave-hogar-2026',
+      firstMemberName: 'Ana',
+      firstMemberPin: '1234',
+    });
+
+    await expect(service.hasUnlockedMasterKey()).resolves.toBe(true);
+    const storedKey = await keyVault.loadKey(household.id);
+    expect(storedKey).not.toBeNull();
+    expect(storedKey?.extractable).toBe(false);
+
+    // Simular dispositivo actualizado desde Slice 3 (sin entrada en KeyVault)
+    await keyVault.clearKey(household.id);
+    await expect(service.hasUnlockedMasterKey()).resolves.toBe(false);
+    await expect(service.getMasterKey()).resolves.toBeNull();
+
+    // Frase maestra incorrecta -> falla y no guarda clave
+    await expect(service.unlockMasterKey('clave-incorrecta')).resolves.toBe(false);
+    await expect(service.hasUnlockedMasterKey()).resolves.toBe(false);
+
+    // Frase maestra correcta -> verifica, deriva y guarda en KeyVault
+    await expect(service.unlockMasterKey('clave-hogar-2026')).resolves.toBe(true);
+    await expect(service.hasUnlockedMasterKey()).resolves.toBe(true);
+    const unlockedKey = await service.getMasterKey();
+    expect(unlockedKey).not.toBeNull();
+    expect(unlockedKey?.extractable).toBe(false);
   });
 });

@@ -1,4 +1,4 @@
-import { useMemo, useState, type FormEvent } from 'react';
+import { useMemo, useState, type ChangeEvent, type FormEvent } from 'react';
 import {
   formatCents,
   formatCentsForInput,
@@ -7,6 +7,8 @@ import {
 import type { Account } from '../accounts/accountRepository';
 import type { Category } from '../categories/categoryRepository';
 import { buildCategoryTree } from '../categories/categoryService';
+import { ReceiptViewerModal } from '../receipts/ReceiptViewerModal';
+import type { DecryptedReceipt } from '../receipts/receiptService';
 import type { TransactionType, VisibleTransaction } from './transactionRepository';
 import type { TransactionFilters } from './transactionService';
 
@@ -18,6 +20,7 @@ export interface CreateTransactionFormPayload {
   categoryId: string | null;
   transactionDate: string;
   description: string;
+  receiptFile?: File | null;
 }
 
 export interface UpdateTransactionFormPayload {
@@ -37,10 +40,15 @@ export interface TransactionsPanelProps {
   categories: readonly Category[];
   transactions: readonly VisibleTransaction[];
   filters: TransactionFilters;
+  masterKeyUnlocked?: boolean;
+  onUnlockMasterKey?: (passphrase: string) => Promise<boolean>;
   onFiltersChange: (next: TransactionFilters) => void;
   onCreateTransaction: (payload: CreateTransactionFormPayload) => Promise<void>;
   onUpdateTransaction: (payload: UpdateTransactionFormPayload) => Promise<void>;
   onDeleteTransaction: (transactionId: string) => Promise<void>;
+  onAttachReceipt?: (transactionId: string, file: File) => Promise<void>;
+  onLoadReceipt?: (receiptId: string) => Promise<DecryptedReceipt>;
+  onDeleteReceipt?: (receiptId: string) => Promise<void>;
 }
 
 function getTodayIsoDate(): string {
@@ -69,10 +77,15 @@ export function TransactionsPanel({
   categories,
   transactions,
   filters,
+  masterKeyUnlocked = true,
+  onUnlockMasterKey,
   onFiltersChange,
   onCreateTransaction,
   onUpdateTransaction,
   onDeleteTransaction,
+  onAttachReceipt,
+  onLoadReceipt,
+  onDeleteReceipt,
 }: TransactionsPanelProps) {
   const activeAccounts = useMemo(
     () => accounts.filter((a) => !a.isArchived),
@@ -92,6 +105,11 @@ export function TransactionsPanel({
   const [categoryId, setCategoryId] = useState('');
   const [transactionDate, setTransactionDate] = useState(getTodayIsoDate);
   const [description, setDescription] = useState('');
+  const [receiptFile, setReceiptFile] = useState<File | null>(null);
+
+  const [unlockPassphrase, setUnlockPassphrase] = useState('');
+  const [unlockError, setUnlockError] = useState<string | null>(null);
+  const [viewerTxId, setViewerTxId] = useState<string | null>(null);
 
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editAccountId, setEditAccountId] = useState('');
@@ -180,9 +198,11 @@ export function TransactionsPanel({
         categoryId: type === 'transfer' ? null : categoryId || null,
         transactionDate,
         description: description.trim(),
+        receiptFile,
       });
       setAmountInput('');
       setDescription('');
+      setReceiptFile(null);
       setFeedback('Movimiento registrado.');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'No se pudo registrar el movimiento.');
@@ -258,6 +278,58 @@ export function TransactionsPanel({
     }
   }
 
+  function handleSelectNewReceipt(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0] ?? null;
+    event.target.value = '';
+    setReceiptFile(file);
+  }
+
+  async function handleAttachExistingReceipt(
+    transactionId: string,
+    event: ChangeEvent<HTMLInputElement>,
+  ) {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file || !onAttachReceipt) {
+      return;
+    }
+    setError(null);
+    setFeedback(null);
+    setBusy(true);
+    try {
+      await onAttachReceipt(transactionId, file);
+      setFeedback('Ticket adjuntado y cifrado localmente.');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'No se pudo adjuntar el ticket.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleUnlockSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!onUnlockMasterKey) {
+      return;
+    }
+    setUnlockError(null);
+    setBusy(true);
+    try {
+      const ok = await onUnlockMasterKey(unlockPassphrase);
+      if (!ok) {
+        setUnlockError('La clave maestra introducida no coincide con la del hogar.');
+      } else {
+        setUnlockPassphrase('');
+        setFeedback('Clave maestra desbloqueada en este dispositivo.');
+      }
+    } catch (err) {
+      setUnlockError(
+        err instanceof Error ? err.message : 'No se pudo desbloquear la clave maestra.',
+      );
+    } finally {
+      setBusy(false);
+    }
+  }
+
   function updateFilter<K extends keyof TransactionFilters>(
     key: K,
     value: TransactionFilters[K] | '',
@@ -271,8 +343,57 @@ export function TransactionsPanel({
     onFiltersChange(next);
   }
 
+  const viewingTransaction = viewerTxId
+    ? transactions.find((tx) => tx.id === viewerTxId && tx.receiptId !== null) ?? null
+    : null;
+
   return (
     <section className="space-y-5">
+      {!masterKeyUnlocked && onUnlockMasterKey && (
+        <form
+          onSubmit={handleUnlockSubmit}
+          className="rounded-2xl border border-amber-200 bg-amber-50 p-4 shadow-sm"
+          noValidate
+        >
+          <p className="text-sm font-semibold text-amber-950">
+            Desbloquea la clave maestra del hogar para cifrar o ver tickets
+          </p>
+          <p className="mt-0.5 text-xs text-amber-900">
+            Solo necesitas introducirla una vez en este dispositivo; se guardará como
+            clave criptográfica no exportable.
+          </p>
+          {unlockError && (
+            <p role="alert" className="mt-2 text-xs font-medium text-rose-700">
+              {unlockError}
+            </p>
+          )}
+          <div className="mt-3 flex flex-wrap items-end gap-2">
+            <div className="min-w-52 flex-1">
+              <label
+                htmlFor="unlock-master-key"
+                className="block text-xs font-medium text-amber-950"
+              >
+                Clave maestra del hogar
+              </label>
+              <input
+                id="unlock-master-key"
+                type="password"
+                value={unlockPassphrase}
+                onChange={(e) => setUnlockPassphrase(e.target.value)}
+                className="mt-1 w-full rounded-lg border border-amber-300 bg-white px-3 py-1.5 text-sm"
+              />
+            </div>
+            <button
+              type="submit"
+              disabled={busy}
+              className="rounded-lg bg-amber-800 px-3.5 py-2 text-xs font-semibold text-white hover:bg-amber-900 disabled:opacity-60"
+            >
+              Desbloquear clave
+            </button>
+          </div>
+        </form>
+      )}
+
       {activeAccounts.length > 0 && (
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {activeAccounts.map((acc) => (
@@ -454,6 +575,49 @@ export function TransactionsPanel({
                 placeholder="Ej. Compra semanal"
                 className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
               />
+            </div>
+
+            <div className="sm:col-span-2 lg:col-span-3">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-xs font-medium text-slate-700">
+                  Ticket (opcional):
+                </span>
+                <label className="cursor-pointer rounded-lg border border-slate-300 bg-slate-50 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-100">
+                  Tomar foto
+                  <input
+                    id="tx-receipt-camera"
+                    type="file"
+                    accept="image/*"
+                    capture="environment"
+                    aria-label="Tomar foto del ticket"
+                    onChange={handleSelectNewReceipt}
+                    className="sr-only"
+                  />
+                </label>
+                <label className="cursor-pointer rounded-lg border border-slate-300 bg-slate-50 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-100">
+                  Elegir imagen
+                  <input
+                    id="tx-receipt-file"
+                    type="file"
+                    accept="image/*"
+                    aria-label="Elegir imagen del ticket"
+                    onChange={handleSelectNewReceipt}
+                    className="sr-only"
+                  />
+                </label>
+                {receiptFile && (
+                  <span className="inline-flex items-center gap-1.5 rounded-full bg-teal-50 px-2.5 py-1 text-xs text-teal-800">
+                    {receiptFile.name}
+                    <button
+                      type="button"
+                      onClick={() => setReceiptFile(null)}
+                      className="font-semibold text-teal-900 hover:underline"
+                    >
+                      Quitar
+                    </button>
+                  </span>
+                )}
+              </div>
             </div>
 
             <div className="sm:col-span-2 lg:col-span-3">
@@ -640,27 +804,39 @@ export function TransactionsPanel({
                       <span className={`text-sm ${amountClass}`}>
                         {amountDisplay}
                       </span>
-                      {tx.canMutate && (
-                        <div className="flex gap-2">
+                      <div className="flex flex-wrap justify-end gap-2">
+                        {tx.receiptId && onLoadReceipt && (
                           <button
                             type="button"
-                            aria-label={`Editar ${titleText}`}
-                            onClick={() => startEdit(tx)}
-                            className="rounded-md border border-slate-200 px-2 py-0.5 text-xs text-slate-700 hover:bg-slate-50"
+                            aria-label={`Ver ticket de ${titleText}`}
+                            onClick={() => setViewerTxId(tx.id)}
+                            className="rounded-md border border-teal-200 bg-teal-50 px-2 py-0.5 text-xs font-medium text-teal-800 hover:bg-teal-100"
                           >
-                            Editar
+                            Ver ticket
                           </button>
-                          <button
-                            type="button"
-                            aria-label={`Eliminar ${titleText}`}
-                            disabled={busy}
-                            onClick={() => handleDelete(tx.id)}
-                            className="rounded-md border border-rose-200 px-2 py-0.5 text-xs text-rose-700 hover:bg-rose-50"
-                          >
-                            Eliminar
-                          </button>
-                        </div>
-                      )}
+                        )}
+                        {tx.canMutate && (
+                          <>
+                            <button
+                              type="button"
+                              aria-label={`Editar ${titleText}`}
+                              onClick={() => startEdit(tx)}
+                              className="rounded-md border border-slate-200 px-2 py-0.5 text-xs text-slate-700 hover:bg-slate-50"
+                            >
+                              Editar
+                            </button>
+                            <button
+                              type="button"
+                              aria-label={`Eliminar ${titleText}`}
+                              disabled={busy}
+                              onClick={() => handleDelete(tx.id)}
+                              className="rounded-md border border-rose-200 px-2 py-0.5 text-xs text-rose-700 hover:bg-rose-50"
+                            >
+                              Eliminar
+                            </button>
+                          </>
+                        )}
+                      </div>
                     </div>
                   </div>
 
@@ -783,6 +959,37 @@ export function TransactionsPanel({
                         </div>
                       )}
 
+                      {onAttachReceipt && (
+                        <div className="flex flex-wrap items-center gap-2 sm:col-span-3">
+                          <span className="text-xs font-medium text-slate-700">
+                            {tx.receiptId ? 'Reemplazar ticket:' : 'Adjuntar ticket:'}
+                          </span>
+                          <label className="cursor-pointer rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50">
+                            Tomar foto
+                            <input
+                              type="file"
+                              accept="image/*"
+                              capture="environment"
+                              aria-label={`Tomar foto ticket para ${titleText}`}
+                              disabled={busy}
+                              onChange={(e) => handleAttachExistingReceipt(tx.id, e)}
+                              className="sr-only"
+                            />
+                          </label>
+                          <label className="cursor-pointer rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50">
+                            Elegir imagen
+                            <input
+                              type="file"
+                              accept="image/*"
+                              aria-label={`Elegir imagen ticket para ${titleText}`}
+                              disabled={busy}
+                              onChange={(e) => handleAttachExistingReceipt(tx.id, e)}
+                              className="sr-only"
+                            />
+                          </label>
+                        </div>
+                      )}
+
                       <div className="flex items-end gap-2">
                         <button
                           type="submit"
@@ -807,6 +1014,35 @@ export function TransactionsPanel({
           </ul>
         )}
       </div>
+
+      {viewingTransaction && viewingTransaction.receiptId && onLoadReceipt && (
+        <ReceiptViewerModal
+          receiptId={viewingTransaction.receiptId}
+          transactionTitle={
+            viewingTransaction.description ||
+            viewingTransaction.categoryName ||
+            'Movimiento'
+          }
+          canMutate={viewingTransaction.canMutate}
+          onLoadReceipt={onLoadReceipt}
+          onReplaceReceipt={
+            viewingTransaction.canMutate && onAttachReceipt
+              ? async (file) => {
+                  await onAttachReceipt(viewingTransaction.id, file);
+                }
+              : undefined
+          }
+          onDeleteReceipt={
+            viewingTransaction.canMutate && onDeleteReceipt
+              ? async (receiptId) => {
+                  await onDeleteReceipt(receiptId);
+                  setViewerTxId(null);
+                }
+              : undefined
+          }
+          onClose={() => setViewerTxId(null)}
+        />
+      )}
     </section>
   );
 }
