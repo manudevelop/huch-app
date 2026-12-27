@@ -28,7 +28,7 @@
 
 ## 6. Entrega por Pull Request y CI
 
-- [ ] 6.1 Hacer commit de los cambios en `feature/delete-confirmation`, subir la rama al remoto y abrir la Pull Request hacia `develop` vinculada con `Closes #<issue>` verificando que GitHub Actions CI pase en verde.
+- [x] 6.1 Hacer commit de los cambios en `feature/delete-confirmation`, subir la rama al remoto y abrir la Pull Request hacia `develop` vinculada con `Closes #<issue>` verificando que GitHub Actions CI pase en verde.
 
 ## Workflow follow-up
 
