@@ -5,6 +5,7 @@ import { blobToUint8Array } from '../features/receipts/imageCompressor';
 import { createMemoryKeyVault } from '../infrastructure/crypto/keyVault';
 import { createInMemorySqliteExecutor } from '../infrastructure/db/sqliteMemory';
 import type { SqlExecutor } from '../infrastructure/db/types';
+import { createMemoryDriveSessionStore } from '../features/sync/driveSessionStore';
 import { createMemoryReceiptBlobStore } from '../infrastructure/storage/receiptBlobStore';
 import { createMemoryStorageProvider } from '../infrastructure/storage/storageProvider';
 import { App } from './App';
@@ -739,5 +740,121 @@ describe('App', () => {
     await user.click(screen.getByRole('button', { name: /^archivar cuenta casa$/i }));
     expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
     expect(await screen.findByText(/cuenta archivada/i)).toBeInTheDocument();
+  }, 15_000);
+
+  it('permite incorporar un segundo dispositivo desde Google Drive, acceder con PIN, sincronizar manualmente y desconectar sin perder datos', async () => {
+    setNavigatorOnline(true);
+    const user = userEvent.setup();
+    const sharedCloud = createMemoryStorageProvider();
+
+    // 1. Dispositivo A crea hogar con Ana y Luis + Cuenta Casa y sincroniza a sharedCloud
+    const dbA = await createInMemorySqliteExecutor();
+    openDbs.push(dbA);
+    const svcA = await createAppServices(dbA, {
+      cryptoConfig: FAST_CRYPTO,
+      storageProvider: sharedCloud,
+    });
+    const { household, firstMember: ana } =
+      await svcA.householdService.setupHousehold({
+        householdName: 'Casa Nube',
+        currency: 'EUR',
+        masterPassphrase: 'clave-nube-2027',
+        masterPassphraseConfirm: 'clave-nube-2027',
+        firstMemberName: 'Ana',
+        firstMemberPin: '1234',
+      });
+    await svcA.memberService.addMember({
+      householdId: household.id,
+      name: 'Luis',
+      pin: '5678',
+    });
+    await svcA.accountService.createAccount({
+      householdId: household.id,
+      creatorUserId: ana.id,
+      name: 'Cuenta Compartida Nube',
+      type: 'checking',
+      visibility: 'shared',
+      initialBalanceCents: 75_000,
+    });
+    await svcA.syncService!.syncNow();
+
+    // 2. Dispositivo B arranca vacío con OAuth ya conectado (sin carpeta todavía)
+    const dbB = await createInMemorySqliteExecutor();
+    openDbs.push(dbB);
+    const sessionStoreB = createMemoryDriveSessionStore({
+      accessToken: 'tok-b',
+      refreshToken: 'ref-b',
+      expiresAt: Date.now() + 3_600_000,
+      folderId: null,
+      folderName: null,
+      autoSyncOnOnline: true,
+      lastSyncedAt: null,
+    });
+    const svcB = await createAppServices(dbB, {
+      cryptoConfig: FAST_CRYPTO,
+      driveSessionStore: sessionStoreB,
+      driveStorageProviderFactory: () => sharedCloud,
+      googleClientId: 'test-client-id',
+    });
+
+    render(<App servicesFactory={async () => svcB} />);
+
+    // Cambiar a pestaña de onboarding "Unirme desde Google Drive"
+    await user.click(
+      await screen.findByRole('button', { name: /unirme desde google drive/i }),
+    );
+    await user.type(
+      screen.getByLabelText(/enlace o id de carpeta compartida/i),
+      'https://drive.google.com/drive/folders/1CasaNubeFolder?usp=sharing',
+    );
+    await user.type(
+      screen.getByLabelText(/clave maestra del hogar/i),
+      'clave-nube-2027',
+    );
+    await user.click(
+      screen.getByRole('button', { name: /descargar y unir dispositivo/i }),
+    );
+
+    // 3. Pasa automáticamente a la pantalla de PIN -> Luis inicia sesión y ve Cuenta Compartida Nube
+    await user.click(await screen.findByRole('button', { name: /luis/i }));
+    await user.type(screen.getByLabelText(/pin de luis/i), '5678');
+    await user.click(screen.getByRole('button', { name: /entrar/i }));
+
+    expect(await screen.findByText(/sesión: luis/i)).toBeInTheDocument();
+    expect(
+      await screen.findByText('Cuenta Compartida Nube', { selector: 'span' }),
+    ).toBeInTheDocument();
+
+    // 4. En pestaña Hogar -> tarjeta DriveSyncCard permite Sincronizar ahora y Desconectar preservando datos
+    await user.click(screen.getByRole('tab', { name: /hogar/i }));
+    expect(screen.getByText(/1CasaNubeFolder/)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /sincronizar ahora/i }));
+    expect(await screen.findByText(/sincronización completada/i)).toBeInTheDocument();
+
+    // Autosincronización al evento online: A crea otra cuenta, sincroniza, B recibe evento online y se refresca
+    await svcA.accountService.createAccount({
+      householdId: household.id,
+      creatorUserId: ana.id,
+      name: 'Cuenta AutoSync',
+      type: 'savings',
+      visibility: 'shared',
+      initialBalanceCents: 10_000,
+    });
+    await svcA.syncService!.syncNow();
+
+    await act(async () => {
+      window.dispatchEvent(new Event('online'));
+    });
+
+    await user.click(screen.getByRole('tab', { name: /cuentas/i }));
+    expect(await screen.findByText('Cuenta AutoSync')).toBeInTheDocument();
+
+    // Desconectar Drive en Hogar mantiene intacto el hogar local
+    await user.click(screen.getByRole('tab', { name: /hogar/i }));
+    await user.click(screen.getByRole('button', { name: /desconectar google drive/i }));
+    expect(
+      await screen.findByRole('button', { name: /conectar google drive/i }),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/sesión: luis/i)).toBeInTheDocument();
   }, 15_000);
 });

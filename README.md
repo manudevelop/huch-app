@@ -71,3 +71,34 @@ npm run preview
 - Ramas funcionales: `feature/<slice>` creadas desde `develop`, asociadas a un Issue y entregadas por PR (`Closes #<n>`).
 - Ramas de mantenimiento, archivado o documentación: `chore/<nombre>` entregadas por PR hacia `develop`.
 - Especificaciones vivas del sistema: [`openspec/specs/`](./openspec/specs/).
+
+## Configuración de sincronización con Google Drive (Cloudflare Pages)
+
+HuchApp cifra todos los deltas, snapshots y tickets **en el navegador** con la clave maestra del hogar (`AES-256-GCM`) antes de subirlos a Google Drive. Las Cloudflare Pages Functions (`/api/auth/google/exchange` y `/api/auth/google/refresh`) son **100 % sin estado** y solo protegen `GOOGLE_CLIENT_SECRET` durante el intercambio y renovación OAuth 2.0 + PKCE.
+
+### 1. Crear credenciales OAuth en Google Cloud Console (hogar privado)
+
+1. Crea un proyecto en [Google Cloud Console](https://console.cloud.google.com/) y activa la **Google Drive API**.
+2. En **Google Auth Platform → Audience / OAuth consent screen**, selecciona **External** en modo **Testing** y añade como *Test users* los correos de Google de los miembros de tu hogar (hasta 100 usuarios, sin necesidad de verificación pública de Google).
+3. En **Clients → Create OAuth client ID**, elige **Web application**:
+   - **Authorized JavaScript origins**: `https://<tu-sitio>.pages.dev` (y `http://localhost:8788` si pruebas con `wrangler pages dev`).
+   - **Authorized redirect URIs**: `https://<tu-sitio>.pages.dev/` (con barra final si tu app se sirve en la raíz).
+4. Anota el **Client ID** y el **Client Secret**.
+
+### 2. Configurar variables de entorno en Cloudflare Pages
+
+En tu proyecto de Cloudflare Pages (**Settings → Environment variables**, en Production y Preview):
+
+| Variable | Tipo | Dónde se usa |
+| --- | --- | --- |
+| `VITE_GOOGLE_CLIENT_ID` | Texto plano (Build) | Cliente PWA (inicia OAuth PKCE) |
+| `GOOGLE_CLIENT_ID` | Texto plano (Runtime) | Pages Functions `/api/auth/google/*` |
+| `GOOGLE_CLIENT_SECRET` | **Secret** (Runtime) | Pages Functions `/api/auth/google/*` (nunca se envía al navegador) |
+
+Consulta también [`.env.example`](./.env.example).
+
+### 3. Compartir la carpeta del hogar entre convivientes
+
+1. El primer miembro crea el hogar en HuchApp, entra en la pestaña **Hogar → Sincronización cifrada (Google Drive)**, pulsa **Conectar Google Drive**, crea la carpeta del hogar y pulsa **Sincronizar ahora**.
+2. En Google Drive, comparte esa carpeta con permiso de **Editor** con las cuentas de Google del resto de miembros del hogar.
+3. Cada nuevo dispositivo abre HuchApp, elige **Unirme desde Google Drive**, conecta su cuenta de Google, pega el enlace o ID de la carpeta compartida e introduce la **clave maestra del hogar**. Tras hidratar la base local, accede con su **PIN** personal.
