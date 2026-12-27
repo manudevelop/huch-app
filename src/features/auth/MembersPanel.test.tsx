@@ -133,9 +133,61 @@ describe('HouseholdSettingsCard y MembersPanel', () => {
     await user.click(screen.getByRole('button', { name: /confirmar nombre/i }));
     expect(onRenameMember).toHaveBeenCalledWith('m-2', 'Luisito');
 
-    // Desactivar a Luis
+    // Desactivar a Luis requiere confirmación indicando su nombre
     await user.click(screen.getByRole('button', { name: /desactivar a luis/i }));
+    expect(onDeactivateMember).not.toHaveBeenCalled();
+
+    const deactivateDialog = screen.getByRole('alertdialog', {
+      name: /desactivar conviviente/i,
+    });
+    expect(deactivateDialog).toHaveTextContent(/luis/i);
+    expect(deactivateDialog).toHaveTextContent(/dejará de poder iniciar sesión/i);
+    expect(deactivateDialog).not.toHaveTextContent(/cerrará tu sesión/i);
+    await user.click(within(deactivateDialog).getByRole('button', { name: 'Cancelar' }));
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+    expect(onDeactivateMember).not.toHaveBeenCalled();
+
+    await user.click(screen.getByRole('button', { name: /desactivar a luis/i }));
+    const deactivateDialog2 = screen.getByRole('alertdialog', {
+      name: /desactivar conviviente/i,
+    });
+    await user.click(
+      within(deactivateDialog2).getByRole('button', { name: /desactivar conviviente/i }),
+    );
     expect(onDeactivateMember).toHaveBeenCalledWith('m-2');
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+  });
+
+  it('muestra aviso de cierre de sesión inmediato al desactivarse a sí mismo y error dentro del diálogo si falla', async () => {
+    const user = userEvent.setup();
+    const onDeactivateMember = vi
+      .fn()
+      .mockRejectedValue(new Error('No se pudo desactivar el perfil.'));
+
+    render(
+      <MembersPanel
+        currentUser={ana}
+        members={[ana, luis]}
+        onAddMember={vi.fn()}
+        onRenameMember={vi.fn()}
+        onChangeOwnPin={vi.fn()}
+        onResetMemberPin={vi.fn()}
+        onDeactivateMember={onDeactivateMember}
+      />,
+    );
+
+    await user.click(screen.getByRole('button', { name: /desactivar a ana/i }));
+    const dialog = screen.getByRole('alertdialog', { name: /desactivar conviviente/i });
+    expect(dialog).toHaveTextContent(/ana/i);
+    expect(dialog).toHaveTextContent(/cerrará tu sesión inmediatamente/i);
+
+    await user.click(
+      within(dialog).getByRole('button', { name: /desactivar conviviente/i }),
+    );
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent(
+      /no se pudo desactivar el perfil/i,
+    );
+    expect(screen.getByRole('alertdialog')).toBeInTheDocument();
   });
 
   it('bloquea la desactivación cuando solo queda un miembro activo', () => {

@@ -4,6 +4,7 @@ import {
   formatCentsForInput,
   parseAmountToCents,
 } from '../../shared/money/money';
+import { ConfirmDialog } from '../../shared/ui/ConfirmDialog';
 import { MobileFab } from '../../shared/ui/MobileFab';
 import { Modal } from '../../shared/ui/Modal';
 import type { Account } from '../accounts/accountRepository';
@@ -177,6 +178,12 @@ export function ScheduledPanel({
 
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [createError, setCreateError] = useState<string | null>(null);
+  const [pendingAction, setPendingAction] = useState<
+    | { kind: 'delete-rule'; rule: VisibleScheduledRule }
+    | { kind: 'skip-occurrence'; occurrence: PendingOccurrence }
+    | null
+  >(null);
+  const [confirmError, setConfirmError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -268,18 +275,58 @@ export function ScheduledPanel({
     }
   }
 
-  async function handleSkip(occ: PendingOccurrence) {
+  function requestSkip(occ: PendingOccurrence) {
+    setConfirmError(null);
     setError(null);
+    setFeedback(null);
+    setPendingAction({ kind: 'skip-occurrence', occurrence: occ });
+  }
+
+  function requestDeleteRule(rule: VisibleScheduledRule) {
+    setConfirmError(null);
+    setError(null);
+    setFeedback(null);
+    setPendingAction({ kind: 'delete-rule', rule });
+  }
+
+  function cancelPendingAction() {
+    setConfirmError(null);
+    setPendingAction(null);
+  }
+
+  async function confirmPendingAction() {
+    if (!pendingAction) {
+      return;
+    }
+    setConfirmError(null);
     setFeedback(null);
     setBusy(true);
     try {
-      await onSkipOccurrence(occ.scheduledRuleId, occ.occurrenceKey);
-      if (confirmingKey === occ.occurrenceId) {
-        setConfirmingKey(null);
+      if (pendingAction.kind === 'skip-occurrence') {
+        const occ = pendingAction.occurrence;
+        await onSkipOccurrence(occ.scheduledRuleId, occ.occurrenceKey);
+        if (confirmingKey === occ.occurrenceId) {
+          setConfirmingKey(null);
+        }
+        setPendingAction(null);
+        setFeedback('Pendiente omitido.');
+      } else {
+        const ruleId = pendingAction.rule.id;
+        await onDeleteRule(ruleId);
+        if (editingRuleId === ruleId) {
+          setEditingRuleId(null);
+        }
+        setPendingAction(null);
+        setFeedback('Planificación eliminada.');
       }
-      setFeedback('Pendiente omitido.');
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'No se pudo omitir el pendiente.');
+      setConfirmError(
+        err instanceof Error
+          ? err.message
+          : pendingAction.kind === 'skip-occurrence'
+            ? 'No se pudo omitir el pendiente.'
+            : 'No se pudo eliminar la planificación.',
+      );
     } finally {
       setBusy(false);
     }
@@ -433,25 +480,6 @@ export function ScheduledPanel({
     }
   }
 
-  async function handleDeleteRuleClick(ruleId: string) {
-    setError(null);
-    setFeedback(null);
-    setBusy(true);
-    try {
-      await onDeleteRule(ruleId);
-      if (editingRuleId === ruleId) {
-        setEditingRuleId(null);
-      }
-      setFeedback('Planificación eliminada.');
-    } catch (err) {
-      setError(
-        err instanceof Error ? err.message : 'No se pudo eliminar la planificación.',
-      );
-    } finally {
-      setBusy(false);
-    }
-  }
-
   return (
     <section className="space-y-6">
       {error && (
@@ -581,7 +609,7 @@ export function ScheduledPanel({
                           type="button"
                           aria-label={`Omitir ${occ.name}`}
                           disabled={busy}
-                          onClick={() => handleSkip(occ)}
+                          onClick={() => requestSkip(occ)}
                           className="rounded-md border border-slate-300 px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-60"
                         >
                           Omitir
@@ -1090,7 +1118,7 @@ export function ScheduledPanel({
                           type="button"
                           aria-label={`Eliminar planificación ${rule.name}`}
                           disabled={busy}
-                          onClick={() => handleDeleteRuleClick(rule.id)}
+                          onClick={() => requestDeleteRule(rule)}
                           className="rounded-md border border-rose-200 px-2 py-0.5 text-xs text-rose-700 hover:bg-rose-50"
                         >
                           Eliminar
@@ -1352,6 +1380,30 @@ export function ScheduledPanel({
           </ul>
         )}
       </div>
+      <ConfirmDialog
+        isOpen={pendingAction !== null}
+        title={
+          pendingAction?.kind === 'skip-occurrence'
+            ? 'Omitir pendiente'
+            : 'Eliminar planificación'
+        }
+        description={
+          pendingAction?.kind === 'skip-occurrence'
+            ? `Vas a omitir "${pendingAction.occurrence.name}" (fecha orientativa: ${pendingAction.occurrence.expectedDate}). Esta ocurrencia no se registrará ni volverá a aparecer como pendiente.`
+            : pendingAction?.kind === 'delete-rule'
+              ? `Vas a eliminar la planificación "${pendingAction.rule.name}". Los movimientos ya confirmados se conservan en el historial.`
+              : ''
+        }
+        confirmLabel={
+          pendingAction?.kind === 'skip-occurrence'
+            ? 'Omitir pendiente'
+            : 'Eliminar planificación'
+        }
+        busy={busy}
+        error={confirmError}
+        onConfirm={confirmPendingAction}
+        onCancel={cancelPendingAction}
+      />
     </section>
   );
 }

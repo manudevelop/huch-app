@@ -4,6 +4,7 @@ import {
   formatCentsForInput,
   parseAmountToCents,
 } from '../../shared/money/money';
+import { ConfirmDialog } from '../../shared/ui/ConfirmDialog';
 import { MobileFab } from '../../shared/ui/MobileFab';
 import { Modal } from '../../shared/ui/Modal';
 import type { Account } from '../accounts/accountRepository';
@@ -123,6 +124,9 @@ export function TransactionsPanel({
 
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [createError, setCreateError] = useState<string | null>(null);
+  const [pendingDeleteTx, setPendingDeleteTx] =
+    useState<VisibleTransaction | null>(null);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -280,18 +284,37 @@ export function TransactionsPanel({
     }
   }
 
-  async function handleDelete(transactionId: string) {
+  function requestDelete(tx: VisibleTransaction) {
+    setDeleteError(null);
     setError(null);
+    setFeedback(null);
+    setPendingDeleteTx(tx);
+  }
+
+  function cancelDelete() {
+    setDeleteError(null);
+    setPendingDeleteTx(null);
+  }
+
+  async function confirmDelete() {
+    if (!pendingDeleteTx) {
+      return;
+    }
+    const targetId = pendingDeleteTx.id;
+    setDeleteError(null);
     setFeedback(null);
     setBusy(true);
     try {
-      await onDeleteTransaction(transactionId);
-      if (editingId === transactionId) {
+      await onDeleteTransaction(targetId);
+      if (editingId === targetId) {
         setEditingId(null);
       }
+      setPendingDeleteTx(null);
       setFeedback('Movimiento eliminado.');
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'No se pudo eliminar el movimiento.');
+      setDeleteError(
+        err instanceof Error ? err.message : 'No se pudo eliminar el movimiento.',
+      );
     } finally {
       setBusy(false);
     }
@@ -661,7 +684,7 @@ export function TransactionsPanel({
                               type="button"
                               aria-label={`Eliminar ${titleText}`}
                               disabled={busy}
-                              onClick={() => handleDelete(tx.id)}
+                              onClick={() => requestDelete(tx)}
                               className="rounded-md border border-rose-200 px-2 py-0.5 text-xs text-rose-700 hover:bg-rose-50"
                             >
                               Eliminar
@@ -1100,6 +1123,51 @@ export function TransactionsPanel({
           onClose={() => setViewerTxId(null)}
         />
       )}
+
+      <ConfirmDialog
+        isOpen={pendingDeleteTx !== null}
+        title="Eliminar movimiento"
+        description={
+          pendingDeleteTx
+            ? (() => {
+                const catLabel = pendingDeleteTx.categoryName
+                  ? pendingDeleteTx.parentCategoryName
+                    ? `${pendingDeleteTx.parentCategoryName} · ${pendingDeleteTx.categoryName}`
+                    : pendingDeleteTx.categoryName
+                  : null;
+                const label =
+                  pendingDeleteTx.description ||
+                  catLabel ||
+                  (pendingDeleteTx.type === 'transfer'
+                    ? 'Transferencia'
+                    : pendingDeleteTx.type === 'income'
+                      ? 'Ingreso'
+                      : 'Gasto');
+                const amount =
+                  pendingDeleteTx.type === 'expense'
+                    ? `-${formatCents(pendingDeleteTx.amountCents, currency)}`
+                    : pendingDeleteTx.type === 'income'
+                      ? `+${formatCents(pendingDeleteTx.amountCents, currency)}`
+                      : formatCents(pendingDeleteTx.amountCents, currency);
+                const accountText =
+                  pendingDeleteTx.type === 'transfer'
+                    ? `${pendingDeleteTx.accountName} → ${pendingDeleteTx.counterpartAccountName}`
+                    : pendingDeleteTx.accountName;
+                return `Vas a eliminar "${label}" (${amount}, ${accountText}). Esta acción no se puede deshacer desde la aplicación.`;
+              })()
+            : ''
+        }
+        warning={
+          pendingDeleteTx?.receiptId
+            ? 'Este movimiento tiene un ticket adjunto que también se eliminará.'
+            : undefined
+        }
+        confirmLabel="Eliminar movimiento"
+        busy={busy}
+        error={deleteError}
+        onConfirm={confirmDelete}
+        onCancel={cancelDelete}
+      />
     </section>
   );
 }

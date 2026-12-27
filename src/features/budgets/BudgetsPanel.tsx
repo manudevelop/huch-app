@@ -4,6 +4,7 @@ import {
   formatCentsForInput,
   parseAmountToCents,
 } from '../../shared/money/money';
+import { ConfirmDialog } from '../../shared/ui/ConfirmDialog';
 import { MobileFab } from '../../shared/ui/MobileFab';
 import { Modal } from '../../shared/ui/Modal';
 import type { Account } from '../accounts/accountRepository';
@@ -122,6 +123,9 @@ export function BudgetsPanel({
 
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [createError, setCreateError] = useState<string | null>(null);
+  const [pendingDeleteBudget, setPendingDeleteBudget] =
+    useState<BudgetProgress | null>(null);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -232,18 +236,35 @@ export function BudgetsPanel({
     }
   }
 
-  async function handleDelete(budgetId: string) {
+  function requestDelete(budget: BudgetProgress) {
+    setDeleteError(null);
     setError(null);
+    setFeedback(null);
+    setPendingDeleteBudget(budget);
+  }
+
+  function cancelDelete() {
+    setDeleteError(null);
+    setPendingDeleteBudget(null);
+  }
+
+  async function confirmDelete() {
+    if (!pendingDeleteBudget) {
+      return;
+    }
+    const targetId = pendingDeleteBudget.id;
+    setDeleteError(null);
     setFeedback(null);
     setBusy(true);
     try {
-      await onDeleteBudget(budgetId);
-      if (editingId === budgetId) {
+      await onDeleteBudget(targetId);
+      if (editingId === targetId) {
         setEditingId(null);
       }
+      setPendingDeleteBudget(null);
       setFeedback('Presupuesto eliminado.');
     } catch (err) {
-      setError(
+      setDeleteError(
         err instanceof Error ? err.message : 'No se pudo eliminar el presupuesto.',
       );
     } finally {
@@ -422,7 +443,7 @@ export function BudgetsPanel({
                       type="button"
                       aria-label={`Eliminar presupuesto ${budget.name}`}
                       disabled={busy}
-                      onClick={() => handleDelete(budget.id)}
+                      onClick={() => requestDelete(budget)}
                       className="rounded-md border border-rose-200 bg-white px-2.5 py-1 text-xs text-rose-700 hover:bg-rose-50 disabled:opacity-60"
                     >
                       Eliminar
@@ -765,6 +786,20 @@ export function BudgetsPanel({
           onClick={openCreateModal}
         />
       )}
+      <ConfirmDialog
+        isOpen={pendingDeleteBudget !== null}
+        title="Eliminar presupuesto"
+        description={
+          pendingDeleteBudget
+            ? `Vas a eliminar el presupuesto "${pendingDeleteBudget.name}". Los movimientos registrados no se eliminan.`
+            : ''
+        }
+        confirmLabel="Eliminar presupuesto"
+        busy={busy}
+        error={deleteError}
+        onConfirm={confirmDelete}
+        onCancel={cancelDelete}
+      />
     </section>
   );
 }
