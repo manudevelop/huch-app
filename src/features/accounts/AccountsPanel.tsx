@@ -4,6 +4,8 @@ import {
   formatCentsForInput,
   parseAmountToCents,
 } from '../../shared/money/money';
+import { MobileFab } from '../../shared/ui/MobileFab';
+import { Modal } from '../../shared/ui/Modal';
 import type {
   Account,
   AccountType,
@@ -61,9 +63,22 @@ export function AccountsPanel({
   const [editType, setEditType] = useState<AccountType>('checking');
   const [editBalanceInput, setEditBalanceInput] = useState('0.00');
 
+  const [isCreateOpen, setIsCreateOpen] = useState(false);
+  const [createError, setCreateError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+
+  function openCreateModal() {
+    setCreateError(null);
+    setFeedback(null);
+    setIsCreateOpen(true);
+  }
+
+  function closeCreateModal() {
+    setCreateError(null);
+    setIsCreateOpen(false);
+  }
 
   const visibleAccounts = useMemo(
     () => (showArchived ? accounts : accounts.filter((a) => !a.isArchived)),
@@ -81,11 +96,11 @@ export function AccountsPanel({
 
   async function handleCreate(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    setError(null);
+    setCreateError(null);
     setFeedback(null);
 
     if (!name.trim()) {
-      setError('El nombre de la cuenta es obligatorio.');
+      setCreateError('El nombre de la cuenta es obligatorio.');
       return;
     }
 
@@ -93,7 +108,9 @@ export function AccountsPanel({
     try {
       initialBalanceCents = parseAmountToCents(balanceInput);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Saldo inicial inválido.');
+      setCreateError(
+        err instanceof Error ? err.message : 'Saldo inicial inválido.',
+      );
       return;
     }
 
@@ -107,9 +124,13 @@ export function AccountsPanel({
       });
       setName('');
       setBalanceInput('0.00');
+      setCreateError(null);
+      setIsCreateOpen(false);
       setFeedback('Cuenta creada correctamente.');
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'No se pudo crear la cuenta.');
+      setCreateError(
+        err instanceof Error ? err.message : 'No se pudo crear la cuenta.',
+      );
     } finally {
       setBusy(false);
     }
@@ -373,17 +394,33 @@ export function AccountsPanel({
   return (
     <section className="space-y-5">
       <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="text-base font-semibold text-slate-900">Nueva cuenta</h2>
-          <label className="inline-flex items-center gap-2 text-xs font-medium text-slate-600">
-            <input
-              type="checkbox"
-              checked={showArchived}
-              onChange={(e) => setShowArchived(e.target.checked)}
-              className="rounded border-slate-300 text-teal-700 focus:ring-teal-600"
-            />
-            Mostrar archivadas
-          </label>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 className="text-base font-semibold text-slate-900">
+              Cuentas del hogar y personales
+            </h2>
+            <p className="text-xs text-slate-500">
+              Gestiona tus cuentas compartidas y privadas desde un único panel.
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-3">
+            <label className="inline-flex items-center gap-2 text-xs font-medium text-slate-600">
+              <input
+                type="checkbox"
+                checked={showArchived}
+                onChange={(e) => setShowArchived(e.target.checked)}
+                className="rounded border-slate-300 text-teal-700 focus:ring-teal-600"
+              />
+              Mostrar archivadas
+            </label>
+            <button
+              type="button"
+              onClick={openCreateModal}
+              className="rounded-xl bg-teal-700 px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-teal-800 sm:text-sm"
+            >
+              + Nueva cuenta
+            </button>
+          </div>
         </div>
 
         {error && (
@@ -394,9 +431,39 @@ export function AccountsPanel({
             {error}
           </div>
         )}
-        {feedback && <p className="mt-3 text-sm text-emerald-700">{feedback}</p>}
+        {feedback && (
+          <p className="mt-3 text-sm font-medium text-emerald-700">{feedback}</p>
+        )}
+      </div>
 
-        <form onSubmit={handleCreate} className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4" noValidate>
+      {renderAccountList(
+        'Cuentas compartidas',
+        'Visibles y gestionables por todos los miembros del hogar.',
+        sharedAccounts,
+      )}
+
+      {renderAccountList(
+        'Mis cuentas personales',
+        'Solo visibles en tu sesión; ocultas al resto de convivientes.',
+        personalAccounts,
+      )}
+
+      <Modal
+        isOpen={isCreateOpen}
+        title="Nueva cuenta"
+        onClose={closeCreateModal}
+        disableClose={busy}
+      >
+        {createError && (
+          <div
+            role="alert"
+            className="mb-4 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-800"
+          >
+            {createError}
+          </div>
+        )}
+
+        <form onSubmit={handleCreate} className="grid gap-3 sm:grid-cols-2" noValidate>
           <div>
             <label
               htmlFor="account-name"
@@ -471,28 +538,31 @@ export function AccountsPanel({
             />
           </div>
 
-          <div className="sm:col-span-2 lg:col-span-4">
+          <div className="flex flex-wrap justify-end gap-2 border-t border-slate-100 pt-3 sm:col-span-2">
+            <button
+              type="button"
+              disabled={busy}
+              onClick={closeCreateModal}
+              className="rounded-xl border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-60"
+            >
+              Cancelar
+            </button>
             <button
               type="submit"
               disabled={busy}
-              className="w-full rounded-xl bg-teal-700 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-teal-800 disabled:opacity-60 sm:w-auto"
+              className="rounded-xl bg-teal-700 px-4 py-2 text-sm font-semibold text-white transition hover:bg-teal-800 disabled:opacity-60"
             >
               Crear cuenta
             </button>
           </div>
         </form>
-      </div>
+      </Modal>
 
-      {renderAccountList(
-        'Cuentas compartidas',
-        'Visibles y gestionables por todos los miembros del hogar.',
-        sharedAccounts,
-      )}
-
-      {renderAccountList(
-        'Mis cuentas personales',
-        'Solo visibles en tu sesión; ocultas al resto de convivientes.',
-        personalAccounts,
+      {!isCreateOpen && (
+        <MobileFab
+          label="Acceso rápido: Nueva cuenta"
+          onClick={openCreateModal}
+        />
       )}
     </section>
   );

@@ -660,7 +660,7 @@ export function App({ servicesFactory = createBrowserAppServices }: AppProps) {
         )}
       </header>
 
-      <main className="mx-auto flex w-full max-w-4xl flex-col gap-6 px-4 py-6 sm:px-6 sm:py-8">
+      <main className="mx-auto flex w-full max-w-4xl flex-col gap-6 px-4 pt-6 pb-24 sm:px-6 sm:py-8">
         {services && !services.isPersistent && (
           <div
             role="note"

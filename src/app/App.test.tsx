@@ -125,6 +125,7 @@ describe('App', () => {
 
     // 3. Pestaña Cuentas: crear Cuenta Casa (1000 EUR) y Ahorro Secreto Ana (800 EUR)
     await user.click(screen.getByRole('tab', { name: /cuentas/i }));
+    await user.click(screen.getByRole('button', { name: /\+ nueva cuenta/i }));
     await user.type(screen.getByLabelText(/nombre de la cuenta/i), 'Cuenta Casa');
     await user.selectOptions(screen.getByLabelText(/visibilidad/i), 'shared');
     const balInput1 = screen.getByLabelText(/saldo inicial/i);
@@ -133,6 +134,7 @@ describe('App', () => {
     await user.click(screen.getByRole('button', { name: /crear cuenta/i }));
     expect(await screen.findByText('Cuenta Casa')).toBeInTheDocument();
 
+    await user.click(screen.getByRole('button', { name: /\+ nueva cuenta/i }));
     await user.type(screen.getByLabelText(/nombre de la cuenta/i), 'Ahorro Secreto Ana');
     await user.selectOptions(screen.getByLabelText(/visibilidad/i), 'personal');
     const balInput2 = screen.getByLabelText(/saldo inicial/i);
@@ -144,6 +146,7 @@ describe('App', () => {
     // 4. Pestaña Movimientos: Ana registra gasto en Cuenta Casa (50 EUR en Electricidad),
     // gasto personal en Ahorro Secreto Ana (20 EUR), y transferencia personal -> compartida (200 EUR)
     await user.click(screen.getByRole('tab', { name: /movimientos/i }));
+    await user.click(screen.getByRole('button', { name: /\+ añadir movimiento/i }));
     await user.type(screen.getByLabelText(/^importe/i), '50');
     const catSelect = screen.getByLabelText(/^categoría$/i);
     const luzOption = Array.from(catSelect.querySelectorAll('option')).find((opt) =>
@@ -155,6 +158,7 @@ describe('App', () => {
     expect(await screen.findByText('Recibo luz')).toBeInTheDocument();
 
     // Gasto personal secreto de Ana
+    await user.click(screen.getByRole('button', { name: /\+ añadir movimiento/i }));
     const accSelect = screen.getByLabelText(/^cuenta$/i);
     const personalAccOption = Array.from(accSelect.querySelectorAll('option')).find((opt) =>
       opt.textContent === 'Ahorro Secreto Ana',
@@ -169,6 +173,7 @@ describe('App', () => {
     expect(await screen.findByText('Capricho privado')).toBeInTheDocument();
 
     // Transferencia 200 EUR desde Ahorro Secreto Ana -> Cuenta Casa
+    await user.click(screen.getByRole('button', { name: /\+ añadir movimiento/i }));
     await user.selectOptions(screen.getByLabelText(/tipo de movimiento/i), 'transfer');
     await user.type(screen.getByLabelText(/^importe/i), '200');
     await user.selectOptions(screen.getByLabelText(/cuenta origen/i), personalAccOption.value);
@@ -179,6 +184,7 @@ describe('App', () => {
 
     // 5. Pestaña Hogar: añadir segundo miembro (Luis)
     await user.click(screen.getByRole('tab', { name: /hogar/i }));
+    await user.click(screen.getByRole('button', { name: /\+ añadir conviviente/i }));
     await user.type(screen.getByLabelText(/nombre del nuevo miembro/i), 'Luis');
     await user.type(screen.getByLabelText(/pin inicial/i), '5678');
     await user.click(screen.getByRole('button', { name: /añadir miembro/i }));
@@ -256,12 +262,14 @@ describe('App', () => {
 
     await screen.findByText(/sesión: ana/i);
     await user.click(screen.getByRole('tab', { name: /cuentas/i }));
+    await user.click(screen.getByRole('button', { name: /\+ nueva cuenta/i }));
     await user.type(screen.getByLabelText(/nombre de la cuenta/i), 'Cuenta Casa');
     await user.click(screen.getByRole('button', { name: /crear cuenta/i }));
     await screen.findByText('Cuenta Casa');
 
     // 2. Registrar movimiento con ticket adjunto
     await user.click(screen.getByRole('tab', { name: /movimientos/i }));
+    await user.click(screen.getByRole('button', { name: /\+ añadir movimiento/i }));
     const fileInput = screen.getByLabelText(/elegir imagen del ticket/i);
     const ticketFile = new File([new Uint8Array([10, 20, 30, 40])], 'super.jpg', {
       type: 'image/jpeg',
@@ -319,6 +327,7 @@ describe('App', () => {
     await screen.findByText(/sesión: ana/i);
 
     await user.click(screen.getByRole('tab', { name: /hogar/i }));
+    await user.click(screen.getByRole('button', { name: /\+ añadir conviviente/i }));
     await user.type(screen.getByLabelText(/nombre del nuevo miembro/i), 'Luis');
     await user.type(screen.getByLabelText(/pin inicial/i), '5678');
     await user.click(screen.getByRole('button', { name: /añadir miembro/i }));
@@ -326,6 +335,7 @@ describe('App', () => {
 
     // 2. Crear Cuenta Casa (compartida, 1000 EUR) y Ahorro Ana (personal, 500 EUR)
     await user.click(screen.getByRole('tab', { name: /cuentas/i }));
+    await user.click(screen.getByRole('button', { name: /\+ nueva cuenta/i }));
     await user.type(screen.getByLabelText(/nombre de la cuenta/i), 'Cuenta Casa');
     await user.selectOptions(screen.getByLabelText(/visibilidad/i), 'shared');
     const bal1 = screen.getByLabelText(/saldo inicial/i);
@@ -334,6 +344,7 @@ describe('App', () => {
     await user.click(screen.getByRole('button', { name: /crear cuenta/i }));
     await screen.findByText('Cuenta Casa');
 
+    await user.click(screen.getByRole('button', { name: /\+ nueva cuenta/i }));
     await user.type(screen.getByLabelText(/nombre de la cuenta/i), 'Ahorro Ana');
     await user.selectOptions(screen.getByLabelText(/visibilidad/i), 'personal');
     const bal2 = screen.getByLabelText(/saldo inicial/i);
@@ -347,6 +358,7 @@ describe('App', () => {
     const today = new Date();
     const todayIso = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
 
+    await user.click(screen.getByRole('button', { name: /\+ nueva planificación/i }));
     await user.type(screen.getByLabelText(/nombre de la planificación/i), 'Internet fibra');
     await user.type(screen.getByLabelText(/importe orientativo/i), '40');
     await user.selectOptions(screen.getByLabelText(/periodicidad/i), 'once');
@@ -357,6 +369,7 @@ describe('App', () => {
     expect(await screen.findByRole('button', { name: /confirmar internet fibra/i })).toBeInTheDocument();
 
     // Regla personal de Ana (invisible para Luis)
+    await user.click(screen.getByRole('button', { name: /\+ nueva planificación/i }));
     const ruleAccountSelect = screen.getByLabelText(/^cuenta de la planificación/i);
     const personalOpt = Array.from(ruleAccountSelect.querySelectorAll('option')).find(
       (o) => o.textContent === 'Ahorro Ana',
@@ -365,8 +378,9 @@ describe('App', () => {
     await user.type(screen.getByLabelText(/nombre de la planificación/i), 'Suscripción secreta');
     await user.type(screen.getByLabelText(/importe orientativo/i), '15');
     await user.selectOptions(screen.getByLabelText(/periodicidad/i), 'once');
-    await user.clear(startInput);
-    await user.type(startInput, todayIso);
+    const startInput2 = screen.getByLabelText(/fecha de inicio/i);
+    await user.clear(startInput2);
+    await user.type(startInput2, todayIso);
     await user.click(screen.getByRole('button', { name: /crear planificación/i }));
     expect(await screen.findByRole('button', { name: /confirmar suscripción secreta/i })).toBeInTheDocument();
 
@@ -413,6 +427,7 @@ describe('App', () => {
     await screen.findByText(/sesión: ana/i);
 
     await user.click(screen.getByRole('tab', { name: /hogar/i }));
+    await user.click(screen.getByRole('button', { name: /\+ añadir conviviente/i }));
     await user.type(screen.getByLabelText(/nombre del nuevo miembro/i), 'Luis');
     await user.type(screen.getByLabelText(/pin inicial/i), '5678');
     await user.click(screen.getByRole('button', { name: /añadir miembro/i }));
@@ -420,11 +435,13 @@ describe('App', () => {
 
     // 2. Crear Cuenta Casa (compartida) y Ahorro Ana (personal)
     await user.click(screen.getByRole('tab', { name: /cuentas/i }));
+    await user.click(screen.getByRole('button', { name: /\+ nueva cuenta/i }));
     await user.type(screen.getByLabelText(/nombre de la cuenta/i), 'Cuenta Casa');
     await user.selectOptions(screen.getByLabelText(/visibilidad/i), 'shared');
     await user.click(screen.getByRole('button', { name: /crear cuenta/i }));
     await screen.findByText('Cuenta Casa');
 
+    await user.click(screen.getByRole('button', { name: /\+ nueva cuenta/i }));
     await user.type(screen.getByLabelText(/nombre de la cuenta/i), 'Ahorro Ana');
     await user.selectOptions(screen.getByLabelText(/visibilidad/i), 'personal');
     await user.click(screen.getByRole('button', { name: /crear cuenta/i }));
@@ -432,28 +449,31 @@ describe('App', () => {
 
     // 3. Registrar gastos en subcategorías de Casa: Electricidad (100 EUR) y Alquiler (400 EUR)
     await user.click(screen.getByRole('tab', { name: /movimientos/i }));
-    const catSelect = screen.getByLabelText(/^categoría$/i);
-    const luzOpt = Array.from(catSelect.querySelectorAll('option')).find((o) =>
+    await user.click(screen.getByRole('button', { name: /\+ añadir movimiento/i }));
+    const catSelect1 = screen.getByLabelText(/^categoría$/i);
+    const luzOpt = Array.from(catSelect1.querySelectorAll('option')).find((o) =>
       o.textContent?.includes('Electricidad'),
     )!;
-    const alqOpt = Array.from(catSelect.querySelectorAll('option')).find((o) =>
-      o.textContent?.includes('Alquiler'),
-    )!;
-
     await user.type(screen.getByLabelText(/^importe/i), '100');
-    await user.selectOptions(catSelect, luzOpt.value);
+    await user.selectOptions(catSelect1, luzOpt.value);
     await user.type(screen.getByLabelText(/descripción/i), 'Luz mes');
     await user.click(screen.getByRole('button', { name: /registrar movimiento/i }));
     await screen.findByText('Luz mes');
 
+    await user.click(screen.getByRole('button', { name: /\+ añadir movimiento/i }));
+    const catSelect2 = screen.getByLabelText(/^categoría$/i);
+    const alqOpt = Array.from(catSelect2.querySelectorAll('option')).find((o) =>
+      o.textContent?.includes('Alquiler'),
+    )!;
     await user.type(screen.getByLabelText(/^importe/i), '400');
-    await user.selectOptions(catSelect, alqOpt.value);
+    await user.selectOptions(catSelect2, alqOpt.value);
     await user.type(screen.getByLabelText(/descripción/i), 'Alquiler mes');
     await user.click(screen.getByRole('button', { name: /registrar movimiento/i }));
     await screen.findByText('Alquiler mes');
 
     // 4. Pestaña Presupuestos: crear presupuesto mensual compartido sobre categoría padre "Casa" (límite 600 EUR)
     await user.click(screen.getByRole('tab', { name: /presupuestos/i }));
+    await user.click(screen.getByRole('button', { name: /\+ nuevo presupuesto/i }));
     await user.type(screen.getByLabelText(/nombre del presupuesto/i), 'Tope Casa');
     await user.type(screen.getByLabelText(/límite de gasto/i), '600');
     await user.click(screen.getByRole('checkbox', { name: /cuenta casa/i }));
@@ -466,6 +486,7 @@ describe('App', () => {
     expect(screen.getByText(/cerca del límite/i)).toBeInTheDocument();
 
     // Crear presupuesto con cuenta personal de Ana -> invisible para Luis
+    await user.click(screen.getByRole('button', { name: /\+ nuevo presupuesto/i }));
     await user.type(screen.getByLabelText(/nombre del presupuesto/i), 'Caprichos Ana');
     await user.type(screen.getByLabelText(/límite de gasto/i), '200');
     await user.click(screen.getByRole('checkbox', { name: /ahorro ana/i }));

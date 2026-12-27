@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import type { Account } from '../accounts/accountRepository';
@@ -97,7 +97,7 @@ const pending: PendingOccurrence[] = [
 ];
 
 describe('ScheduledPanel', () => {
-  it('muestra pendientes con Vencido y rango, permite confirmar con importe/fecha/ticket u omitir, y gestionar reglas incluyendo custom', async () => {
+  it('oculta el alta de planificación inicialmente, permite confirmar/omitir pendientes y crear reglas en modal con errores y cierre automático', async () => {
     const user = userEvent.setup();
     const onHorizonDaysChange = vi.fn();
     const onCreateRule = vi.fn().mockResolvedValue(undefined);
@@ -124,6 +124,10 @@ describe('ScheduledPanel', () => {
         onSkipOccurrence={onSkipOccurrence}
       />,
     );
+
+    // Formulario de nueva planificación oculto inicialmente
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(screen.queryByLabelText(/nombre de la planificación/i)).not.toBeInTheDocument();
 
     // Indicador Vencido y rango orientativo
     expect(screen.getByText(/^vencido$/i)).toBeInTheDocument();
@@ -161,20 +165,39 @@ describe('ScheduledPanel', () => {
     await user.click(screen.getByRole('button', { name: /omitir factura luz/i }));
     expect(onSkipOccurrence).toHaveBeenCalledWith('rule-1', '2027-01-05');
 
-    // Crear nueva regla personalizada con días hábiles
-    await user.type(screen.getByLabelText(/nombre de la planificación/i), 'Revisión caldera');
-    await user.type(screen.getByLabelText(/importe orientativo/i), '120');
-    await user.selectOptions(screen.getByLabelText(/periodicidad/i), 'custom');
-    await user.clear(screen.getByLabelText(/cada cuántos/i));
-    await user.type(screen.getByLabelText(/cada cuántos/i), '6');
-    await user.selectOptions(screen.getByLabelText(/unidad personalizada/i), 'months');
-    const startInput = screen.getByLabelText(/fecha de inicio/i);
+    // Abrir modal con botón contextual y verificar error dentro de la modal
+    await user.click(screen.getByRole('button', { name: /\+ nueva planificación/i }));
+    const dialog = screen.getByRole('dialog', { name: 'Nueva planificación' });
+    expect(
+      screen.queryByRole('button', { name: /acceso rápido: nueva planificación/i }),
+    ).not.toBeInTheDocument();
+
+    await user.type(
+      within(dialog).getByLabelText(/nombre de la planificación/i),
+      'Revisión caldera',
+    );
+    await user.click(within(dialog).getByRole('button', { name: /crear planificación/i }));
+    expect(within(dialog).getByRole('alert')).toBeInTheDocument();
+    expect(
+      within(dialog).getByLabelText(/nombre de la planificación/i),
+    ).toHaveValue('Revisión caldera');
+
+    // Completar regla personalizada con días hábiles -> guarda y cierra modal
+    await user.type(within(dialog).getByLabelText(/importe orientativo/i), '120');
+    await user.selectOptions(within(dialog).getByLabelText(/periodicidad/i), 'custom');
+    await user.clear(within(dialog).getByLabelText(/cada cuántos/i));
+    await user.type(within(dialog).getByLabelText(/cada cuántos/i), '6');
+    await user.selectOptions(
+      within(dialog).getByLabelText(/unidad personalizada/i),
+      'months',
+    );
+    const startInput = within(dialog).getByLabelText(/fecha de inicio/i);
     await user.clear(startInput);
     await user.type(startInput, '2027-02-01');
-    await user.clear(screen.getByLabelText(/ventana orientativa/i));
-    await user.type(screen.getByLabelText(/ventana orientativa/i), '3');
-    await user.selectOptions(screen.getByLabelText(/días hábiles/i), 'previous');
-    await user.click(screen.getByRole('button', { name: /crear planificación/i }));
+    await user.clear(within(dialog).getByLabelText(/ventana orientativa/i));
+    await user.type(within(dialog).getByLabelText(/ventana orientativa/i), '3');
+    await user.selectOptions(within(dialog).getByLabelText(/días hábiles/i), 'previous');
+    await user.click(within(dialog).getByRole('button', { name: /crear planificación/i }));
 
     expect(onCreateRule).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -188,12 +211,54 @@ describe('ScheduledPanel', () => {
         businessDayRule: 'previous',
       }),
     );
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+
+    // Abrir de nuevo con FAB móvil -> formulario reiniciado
+    await user.click(
+      screen.getByRole('button', { name: /acceso rápido: nueva planificación/i }),
+    );
+    const reopened = screen.getByRole('dialog', { name: 'Nueva planificación' });
+    expect(
+      within(reopened).getByLabelText(/nombre de la planificación/i),
+    ).toHaveValue('');
+    await user.click(within(reopened).getByRole('button', { name: /cancelar/i }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
 
     // Pausar y eliminar regla existente
     await user.click(screen.getByRole('button', { name: /pausar factura luz/i }));
     expect(onToggleRuleActive).toHaveBeenCalledWith('rule-1', false);
 
-    await user.click(screen.getByRole('button', { name: /eliminar planificación factura luz/i }));
+    await user.click(
+      screen.getByRole('button', { name: /eliminar planificación factura luz/i }),
+    );
     expect(onDeleteRule).toHaveBeenCalledWith('rule-1');
+  });
+
+  it('deshabilita el botón y oculta el FAB cuando no hay cuentas activas', () => {
+    render(
+      <ScheduledPanel
+        currency="EUR"
+        accounts={[]}
+        categories={categories}
+        rules={[]}
+        pending={[]}
+        horizonDays={30}
+        onHorizonDaysChange={vi.fn()}
+        onCreateRule={vi.fn()}
+        onUpdateRule={vi.fn()}
+        onToggleRuleActive={vi.fn()}
+        onDeleteRule={vi.fn()}
+        onConfirmOccurrence={vi.fn()}
+        onSkipOccurrence={vi.fn()}
+      />,
+    );
+
+    expect(
+      screen.getByRole('button', { name: /\+ nueva planificación/i }),
+    ).toBeDisabled();
+    expect(
+      screen.queryByRole('button', { name: /acceso rápido: nueva planificación/i }),
+    ).not.toBeInTheDocument();
+    expect(screen.getByText(/crea primero al menos una cuenta activa/i)).toBeInTheDocument();
   });
 });

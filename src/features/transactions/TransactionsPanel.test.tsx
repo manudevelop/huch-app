@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import type { Account } from '../accounts/accountRepository';
@@ -121,7 +121,7 @@ const sampleTransactions: VisibleTransaction[] = [
 ];
 
 describe('TransactionsPanel', () => {
-  it('permite crear gasto y transferencia, filtrar, editar/eliminar los editables y oculta acciones en enmascarados', async () => {
+  it('oculta el formulario de alta inicialmente, permite crear gasto y transferencia en modal, filtrar y editar/eliminar los editables', async () => {
     const user = userEvent.setup();
     const onCreateTransaction = vi.fn().mockResolvedValue(undefined);
     const onUpdateTransaction = vi.fn().mockResolvedValue(undefined);
@@ -143,6 +143,10 @@ describe('TransactionsPanel', () => {
       />,
     );
 
+    // El formulario de creación NO está montado por defecto
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(screen.queryByLabelText(/tipo de movimiento/i)).not.toBeInTheDocument();
+
     // Muestra autoría, categoría jerárquica y transferencia enmascarada sin botones de mutación
     expect(screen.getByText('Factura luz')).toBeInTheDocument();
     expect(screen.getByText(/registrado por ana/i)).toBeInTheDocument();
@@ -153,15 +157,29 @@ describe('TransactionsPanel', () => {
     expect(screen.queryByRole('button', { name: /editar aporte mensual/i })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /eliminar aporte mensual/i })).not.toBeInTheDocument();
 
-    // Alta de gasto
-    await user.type(screen.getByLabelText(/^importe/i), '32,50');
-    await user.selectOptions(screen.getByLabelText(/^cuenta$/i), 'acc-shared');
-    await user.selectOptions(screen.getByLabelText(/^categoría$/i), 'cat-luz');
-    const dateInput = screen.getByLabelText(/^fecha$/i);
+    // Abrir modal desde el botón contextual
+    await user.click(screen.getByRole('button', { name: /\+ añadir movimiento/i }));
+    const dialog = screen.getByRole('dialog', { name: 'Nuevo movimiento' });
+    // El FAB móvil se oculta mientras la modal está abierta
+    expect(
+      screen.queryByRole('button', { name: /acceso rápido: añadir movimiento/i }),
+    ).not.toBeInTheDocument();
+
+    // Error de validación se muestra dentro de la modal y conserva el texto introducido
+    await user.type(within(dialog).getByLabelText(/descripción/i), 'Recibo extra');
+    await user.click(within(dialog).getByRole('button', { name: /registrar movimiento/i }));
+    expect(within(dialog).getByRole('alert')).toBeInTheDocument();
+    expect(within(dialog).getByLabelText(/descripción/i)).toHaveValue('Recibo extra');
+    expect(onCreateTransaction).not.toHaveBeenCalled();
+
+    // Completar gasto válido -> guarda, cierra modal y muestra feedback en la vista principal
+    await user.type(within(dialog).getByLabelText(/^importe/i), '32,50');
+    await user.selectOptions(within(dialog).getByLabelText(/^cuenta$/i), 'acc-shared');
+    await user.selectOptions(within(dialog).getByLabelText(/^categoría$/i), 'cat-luz');
+    const dateInput = within(dialog).getByLabelText(/^fecha$/i);
     await user.clear(dateInput);
     await user.type(dateInput, '2026-12-27');
-    await user.type(screen.getByLabelText(/descripción/i), 'Recibo extra');
-    await user.click(screen.getByRole('button', { name: /registrar movimiento/i }));
+    await user.click(within(dialog).getByRole('button', { name: /registrar movimiento/i }));
 
     expect(onCreateTransaction).toHaveBeenCalledWith({
       type: 'expense',
@@ -173,13 +191,34 @@ describe('TransactionsPanel', () => {
       description: 'Recibo extra',
       receiptFile: null,
     });
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(screen.getByText(/movimiento registrado/i)).toBeInTheDocument();
+
+    // Abrir modal desde el FAB móvil: el formulario aparece limpio
+    await user.click(
+      screen.getByRole('button', { name: /acceso rápido: añadir movimiento/i }),
+    );
+    const secondDialog = screen.getByRole('dialog', { name: 'Nuevo movimiento' });
+    expect(within(secondDialog).getByLabelText(/^importe/i)).toHaveValue('');
+    expect(within(secondDialog).getByLabelText(/descripción/i)).toHaveValue('');
 
     // Cambiar a modo Transferencia y registrar
-    await user.selectOptions(screen.getByLabelText(/tipo de movimiento/i), 'transfer');
-    await user.type(screen.getByLabelText(/^importe/i), '100');
-    await user.selectOptions(screen.getByLabelText(/cuenta origen/i), 'acc-personal');
-    await user.selectOptions(screen.getByLabelText(/cuenta destino/i), 'acc-shared');
-    await user.click(screen.getByRole('button', { name: /registrar movimiento/i }));
+    await user.selectOptions(
+      within(secondDialog).getByLabelText(/tipo de movimiento/i),
+      'transfer',
+    );
+    await user.type(within(secondDialog).getByLabelText(/^importe/i), '100');
+    await user.selectOptions(
+      within(secondDialog).getByLabelText(/cuenta origen/i),
+      'acc-personal',
+    );
+    await user.selectOptions(
+      within(secondDialog).getByLabelText(/cuenta destino/i),
+      'acc-shared',
+    );
+    await user.click(
+      within(secondDialog).getByRole('button', { name: /registrar movimiento/i }),
+    );
 
     expect(onCreateTransaction).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -190,6 +229,7 @@ describe('TransactionsPanel', () => {
         categoryId: null,
       }),
     );
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
 
     // Filtrar por categoría padre
     await user.selectOptions(screen.getByLabelText(/filtrar por categoría/i), 'cat-casa');
@@ -212,7 +252,32 @@ describe('TransactionsPanel', () => {
     expect(onDeleteTransaction).toHaveBeenCalledWith('tx-1');
   });
 
-  it('expone controles de cámara (capture=environment) y archivo, botón Ver ticket y desbloqueo de clave maestra', async () => {
+  it('deshabilita el botón de añadir y oculta el FAB cuando no hay cuentas activas', () => {
+    render(
+      <TransactionsPanel
+        currency="EUR"
+        accounts={[]}
+        balances={{}}
+        categories={categories}
+        transactions={[]}
+        filters={{}}
+        onFiltersChange={vi.fn()}
+        onCreateTransaction={vi.fn()}
+        onUpdateTransaction={vi.fn()}
+        onDeleteTransaction={vi.fn()}
+      />,
+    );
+
+    expect(
+      screen.getByRole('button', { name: /\+ añadir movimiento/i }),
+    ).toBeDisabled();
+    expect(
+      screen.queryByRole('button', { name: /acceso rápido: añadir movimiento/i }),
+    ).not.toBeInTheDocument();
+    expect(screen.getByText(/crea primero al menos una cuenta/i)).toBeInTheDocument();
+  });
+
+  it('expone controles de cámara (capture=environment) y archivo en la modal, botón Ver ticket y desbloqueo de clave maestra', async () => {
     const user = userEvent.setup();
     const onCreateTransaction = vi.fn().mockResolvedValue(undefined);
     const onUnlockMasterKey = vi.fn().mockResolvedValue(true);
@@ -261,12 +326,15 @@ describe('TransactionsPanel', () => {
     await user.click(screen.getByRole('button', { name: /desbloquear clave/i }));
     expect(onUnlockMasterKey).toHaveBeenCalledWith('mi-clave-hogar');
 
-    // Inputs de cámara (Android) y archivo (Windows/galería)
-    const cameraInput = screen.getByLabelText(/tomar foto del ticket/i);
+    // Abrir modal para adjuntar ticket al crear movimiento
+    await user.click(screen.getByRole('button', { name: /\+ añadir movimiento/i }));
+    const dialog = screen.getByRole('dialog', { name: 'Nuevo movimiento' });
+
+    const cameraInput = within(dialog).getByLabelText(/tomar foto del ticket/i);
     expect(cameraInput).toHaveAttribute('accept', 'image/*');
     expect(cameraInput).toHaveAttribute('capture', 'environment');
 
-    const fileInput = screen.getByLabelText(/elegir imagen del ticket/i);
+    const fileInput = within(dialog).getByLabelText(/elegir imagen del ticket/i);
     expect(fileInput).toHaveAttribute('accept', 'image/*');
     expect(fileInput).not.toHaveAttribute('capture');
 
@@ -274,10 +342,10 @@ describe('TransactionsPanel', () => {
       type: 'image/jpeg',
     });
     await user.upload(fileInput, ticketFile);
-    expect(screen.getByText(/ticket\.jpg/i)).toBeInTheDocument();
+    expect(within(dialog).getByText(/ticket\.jpg/i)).toBeInTheDocument();
 
-    await user.type(screen.getByLabelText(/^importe/i), '12,00');
-    await user.click(screen.getByRole('button', { name: /registrar movimiento/i }));
+    await user.type(within(dialog).getByLabelText(/^importe/i), '12,00');
+    await user.click(within(dialog).getByRole('button', { name: /registrar movimiento/i }));
     expect(onCreateTransaction).toHaveBeenCalledWith(
       expect.objectContaining({
         amountCents: 1200,
