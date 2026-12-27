@@ -1,4 +1,5 @@
 import { useEffect, useState, type ChangeEvent } from 'react';
+import { ConfirmDialog } from '../../shared/ui/ConfirmDialog';
 import type { DecryptedReceipt } from './receiptService';
 
 export interface ReceiptViewerModalProps {
@@ -33,6 +34,8 @@ export function ReceiptViewerModal({
   const [error, setError] = useState<string | null>(null);
   const [receipt, setReceipt] = useState<DecryptedReceipt | null>(null);
   const [objectUrl, setObjectUrl] = useState<string | null>(null);
+  const [isConfirmDeleteOpen, setIsConfirmDeleteOpen] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -98,16 +101,30 @@ export function ReceiptViewerModal({
     }
   }
 
-  async function handleDelete() {
+  function requestDelete() {
+    if (!onDeleteReceipt) {
+      return;
+    }
+    setDeleteError(null);
+    setIsConfirmDeleteOpen(true);
+  }
+
+  function cancelDelete() {
+    setDeleteError(null);
+    setIsConfirmDeleteOpen(false);
+  }
+
+  async function confirmDelete() {
     if (!onDeleteReceipt) {
       return;
     }
     setBusy(true);
-    setError(null);
+    setDeleteError(null);
     try {
       await onDeleteReceipt(receiptId);
+      setIsConfirmDeleteOpen(false);
     } catch (err) {
-      setError(
+      setDeleteError(
         err instanceof Error ? err.message : 'No se pudo eliminar el ticket.',
       );
     } finally {
@@ -208,7 +225,7 @@ export function ReceiptViewerModal({
               <button
                 type="button"
                 disabled={busy}
-                onClick={handleDelete}
+                onClick={requestDelete}
                 className="rounded-lg border border-rose-200 px-3 py-1.5 text-xs font-semibold text-rose-700 hover:bg-rose-50 disabled:opacity-60"
               >
                 Eliminar ticket
@@ -217,6 +234,17 @@ export function ReceiptViewerModal({
           </div>
         )}
       </div>
+
+      <ConfirmDialog
+        isOpen={isConfirmDeleteOpen}
+        title="Eliminar ticket"
+        description={`Vas a eliminar el ticket adjunto de "${transactionTitle}". El movimiento se conservará sin cambios.`}
+        confirmLabel="Eliminar ticket"
+        busy={busy}
+        error={deleteError}
+        onConfirm={confirmDelete}
+        onCancel={cancelDelete}
+      />
     </div>
   );
 }

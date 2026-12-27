@@ -1,4 +1,4 @@
-import { act, render, screen } from '@testing-library/react';
+import { act, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { blobToUint8Array } from '../features/receipts/imageCompressor';
@@ -504,5 +504,96 @@ describe('App', () => {
     await user.click(screen.getByRole('tab', { name: /presupuestos/i }));
     expect(await screen.findByText('Tope Casa')).toBeInTheDocument();
     expect(screen.queryByText('Caprichos Ana')).not.toBeInTheDocument();
+  }, 15_000);
+
+  it('exige confirmación en acciones irreversibles (movimiento y ticket) y mantiene inmediatas las recuperables (archivar cuenta/categoría y pausar planificación)', async () => {
+    setNavigatorOnline(true);
+    vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:ticket-confirm-e2e');
+    vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {});
+    const user = userEvent.setup();
+
+    render(<App servicesFactory={createTestServicesFactory(true)} />);
+
+    // 1. Setup hogar y crear Cuenta Casa
+    await screen.findByRole('heading', { name: /configura tu hogar/i });
+    await user.type(screen.getByLabelText(/nombre del hogar/i), 'Casa Confirm');
+    await user.type(screen.getByLabelText(/^clave maestra/i), 'clave-confirm-2026');
+    await user.type(screen.getByLabelText(/confirmar clave maestra/i), 'clave-confirm-2026');
+    await user.type(screen.getByLabelText(/tu nombre/i), 'Ana');
+    await user.type(screen.getByLabelText(/^tu pin/i), '1234');
+    await user.click(screen.getByRole('button', { name: /crear hogar/i }));
+    await screen.findByText(/sesión: ana/i);
+
+    await user.click(screen.getByRole('tab', { name: /cuentas/i }));
+    await user.click(screen.getByRole('button', { name: /\+ nueva cuenta/i }));
+    await user.type(screen.getByLabelText(/nombre de la cuenta/i), 'Cuenta Casa');
+    await user.click(screen.getByRole('button', { name: /crear cuenta/i }));
+    await screen.findByText('Cuenta Casa');
+
+    // 2. Crear gasto con ticket y probar confirmación de borrado de ticket + borrado de movimiento
+    await user.click(screen.getByRole('tab', { name: /movimientos/i }));
+    await user.click(screen.getByRole('button', { name: /\+ añadir movimiento/i }));
+    const fileInput = screen.getByLabelText(/elegir imagen del ticket/i);
+    await user.upload(
+      fileInput,
+      new File([new Uint8Array([1, 2, 3, 4])], 'ticket.jpg', { type: 'image/jpeg' }),
+    );
+    await user.type(screen.getByLabelText(/^importe/i), '25');
+    await user.type(screen.getByLabelText(/descripción/i), 'Cena fuera');
+    await user.click(screen.getByRole('button', { name: /registrar movimiento/i }));
+    expect(await screen.findByText('Cena fuera')).toBeInTheDocument();
+
+    // Eliminar ticket: cancelar deja visor abierto; confirmar elimina el ticket conservando el movimiento
+    await user.click(screen.getByRole('button', { name: /ver ticket de cena fuera/i }));
+    await screen.findByRole('img', { name: /ticket de cena fuera/i });
+    await user.click(screen.getByRole('button', { name: /eliminar ticket/i }));
+    const ticketConfirm = screen.getByRole('alertdialog', { name: /eliminar ticket/i });
+    await user.click(within(ticketConfirm).getByRole('button', { name: 'Cancelar' }));
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+    expect(screen.getByRole('img', { name: /ticket de cena fuera/i })).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: /eliminar ticket/i }));
+    const ticketConfirm2 = screen.getByRole('alertdialog', { name: /eliminar ticket/i });
+    await user.click(
+      within(ticketConfirm2).getByRole('button', { name: /eliminar ticket/i }),
+    );
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(screen.getByText('Cena fuera')).toBeInTheDocument();
+
+    // Eliminar movimiento: cancelar conserva el movimiento; confirmar lo elimina
+    await user.click(screen.getByRole('button', { name: /eliminar cena fuera/i }));
+    const txConfirm = screen.getByRole('alertdialog', { name: /eliminar movimiento/i });
+    await user.click(within(txConfirm).getByRole('button', { name: 'Cancelar' }));
+    expect(screen.getByText('Cena fuera')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: /eliminar cena fuera/i }));
+    const txConfirm2 = screen.getByRole('alertdialog', { name: /eliminar movimiento/i });
+    await user.click(
+      within(txConfirm2).getByRole('button', { name: /eliminar movimiento/i }),
+    );
+    expect(screen.queryByText('Cena fuera')).not.toBeInTheDocument();
+
+    // 3. Crear planificación y comprobar que Pausar es inmediato (sin alertdialog)
+    await user.click(screen.getByRole('tab', { name: /pendientes/i }));
+    await user.click(screen.getByRole('button', { name: /\+ nueva planificación/i }));
+    await user.type(screen.getByLabelText(/nombre de la planificación/i), 'Gimnasio');
+    await user.type(screen.getByLabelText(/importe orientativo/i), '35');
+    await user.click(screen.getByRole('button', { name: /crear planificación/i }));
+    const pauseBtn = await screen.findByRole('button', { name: /pausar gimnasio/i });
+    await user.click(pauseBtn);
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: /reactivar gimnasio/i })).toBeInTheDocument();
+
+    // 4. Comprobar que Archivar categoría es inmediato (sin alertdialog)
+    await user.click(screen.getByRole('tab', { name: /categorías/i }));
+    await user.click(screen.getByRole('button', { name: /^archivar electricidad$/i }));
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+    expect(await screen.findByText(/categoría archivada/i)).toBeInTheDocument();
+
+    // 5. Comprobar que Archivar cuenta es inmediato (sin alertdialog)
+    await user.click(screen.getByRole('tab', { name: /cuentas/i }));
+    await user.click(screen.getByRole('button', { name: /^archivar cuenta casa$/i }));
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+    expect(await screen.findByText(/cuenta archivada/i)).toBeInTheDocument();
   }, 15_000);
 });

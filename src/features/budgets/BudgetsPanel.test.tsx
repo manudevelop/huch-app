@@ -226,8 +226,56 @@ describe('BudgetsPanel', () => {
       }),
     );
 
+    // Eliminar presupuesto requiere confirmación y aclara que los movimientos no se eliminan
     await user.click(screen.getByRole('button', { name: /eliminar presupuesto gastos casa/i }));
+    expect(onDeleteBudget).not.toHaveBeenCalled();
+
+    const deleteDialog = screen.getByRole('alertdialog', { name: /eliminar presupuesto/i });
+    expect(deleteDialog).toHaveTextContent(/gastos casa/i);
+    expect(deleteDialog).toHaveTextContent(/movimientos.*no se eliminan/i);
+    await user.click(within(deleteDialog).getByRole('button', { name: 'Cancelar' }));
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+    expect(onDeleteBudget).not.toHaveBeenCalled();
+
+    await user.click(screen.getByRole('button', { name: /eliminar presupuesto gastos casa/i }));
+    const deleteDialog2 = screen.getByRole('alertdialog', { name: /eliminar presupuesto/i });
+    await user.click(
+      within(deleteDialog2).getByRole('button', { name: /eliminar presupuesto/i }),
+    );
     expect(onDeleteBudget).toHaveBeenCalledWith('b-1');
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+  });
+
+  it('muestra error dentro del diálogo de confirmación si falla eliminar un presupuesto', async () => {
+    const user = userEvent.setup();
+    const onDeleteBudget = vi
+      .fn()
+      .mockRejectedValue(new Error('No se pudo borrar el presupuesto.'));
+
+    render(
+      <BudgetsPanel
+        currency="EUR"
+        accounts={accounts}
+        categories={categories}
+        budgets={budgets}
+        referenceDate="2027-02-17"
+        onReferenceDateChange={vi.fn()}
+        onCreateBudget={vi.fn()}
+        onUpdateBudget={vi.fn()}
+        onDeleteBudget={onDeleteBudget}
+      />,
+    );
+
+    await user.click(screen.getByRole('button', { name: /eliminar presupuesto gastos casa/i }));
+    const dialog = screen.getByRole('alertdialog', { name: /eliminar presupuesto/i });
+    await user.click(
+      within(dialog).getByRole('button', { name: /eliminar presupuesto/i }),
+    );
+
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent(
+      /no se pudo borrar el presupuesto/i,
+    );
+    expect(screen.getByRole('alertdialog')).toBeInTheDocument();
   });
 
   it('deshabilita el botón y oculta el FAB cuando no hay cuentas activas', () => {

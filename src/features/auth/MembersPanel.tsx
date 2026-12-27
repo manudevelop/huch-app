@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { isValidPinFormat } from '../../infrastructure/crypto/pinHash';
+import { ConfirmDialog } from '../../shared/ui/ConfirmDialog';
 import { MobileFab } from '../../shared/ui/MobileFab';
 import { Modal } from '../../shared/ui/Modal';
 import type { Member } from './memberRepository';
@@ -39,6 +40,9 @@ export function MembersPanel({
 
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [createError, setCreateError] = useState<string | null>(null);
+  const [pendingDeactivateMember, setPendingDeactivateMember] =
+    useState<Member | null>(null);
+  const [deactivateError, setDeactivateError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -163,15 +167,34 @@ export function MembersPanel({
     }
   }
 
-  async function handleDeactivate(memberId: string) {
+  function requestDeactivate(member: Member) {
+    setDeactivateError(null);
     setError(null);
+    setFeedback(null);
+    setPendingDeactivateMember(member);
+  }
+
+  function cancelDeactivate() {
+    setDeactivateError(null);
+    setPendingDeactivateMember(null);
+  }
+
+  async function confirmDeactivate() {
+    if (!pendingDeactivateMember) {
+      return;
+    }
+    const targetId = pendingDeactivateMember.id;
+    setDeactivateError(null);
     setFeedback(null);
     setBusy(true);
     try {
-      await onDeactivateMember(memberId);
+      await onDeactivateMember(targetId);
+      setPendingDeactivateMember(null);
       setFeedback('Miembro desactivado.');
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'No se pudo desactivar el miembro.');
+      setDeactivateError(
+        err instanceof Error ? err.message : 'No se pudo desactivar el miembro.',
+      );
     } finally {
       setBusy(false);
     }
@@ -330,7 +353,7 @@ export function MembersPanel({
                     type="button"
                     aria-label={`Desactivar a ${member.name}`}
                     disabled={!canDeactivate || busy}
-                    onClick={() => handleDeactivate(member.id)}
+                    onClick={() => requestDeactivate(member)}
                     className="rounded-lg border border-rose-200 px-2.5 py-1 text-xs font-medium text-rose-700 hover:bg-rose-50 disabled:cursor-not-allowed disabled:opacity-40"
                   >
                     Desactivar
@@ -482,6 +505,25 @@ export function MembersPanel({
           onClick={openCreateModal}
         />
       )}
+      <ConfirmDialog
+        isOpen={pendingDeactivateMember !== null}
+        title="Desactivar conviviente"
+        description={
+          pendingDeactivateMember
+            ? `Vas a desactivar a "${pendingDeactivateMember.name}". Dejará de poder iniciar sesión en el hogar con su PIN.`
+            : ''
+        }
+        warning={
+          pendingDeactivateMember?.id === currentUser.id
+            ? 'Estás desactivando tu propio perfil: al confirmar se cerrará tu sesión inmediatamente.'
+            : undefined
+        }
+        confirmLabel="Desactivar conviviente"
+        busy={busy}
+        error={deactivateError}
+        onConfirm={confirmDeactivate}
+        onCancel={cancelDeactivate}
+      />
     </section>
   );
 }

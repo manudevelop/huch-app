@@ -248,8 +248,70 @@ describe('TransactionsPanel', () => {
       }),
     );
 
+    // Eliminar movimiento requiere confirmación y avisa del ticket adjunto en cascada
     await user.click(screen.getByRole('button', { name: /eliminar factura luz/i }));
+    expect(onDeleteTransaction).not.toHaveBeenCalled();
+
+    const deleteDialog = screen.getByRole('alertdialog', { name: /eliminar movimiento/i });
+    expect(deleteDialog).toHaveTextContent(/factura luz/i);
+    expect(deleteDialog).toHaveTextContent(/cuenta casa/i);
+    expect(deleteDialog).toHaveTextContent(/45,90/);
+    expect(deleteDialog).toHaveTextContent(/ticket adjunto/i);
+
+    // Cancelar cierra el diálogo sin eliminar
+    await user.click(within(deleteDialog).getByRole('button', { name: 'Cancelar' }));
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+    expect(onDeleteTransaction).not.toHaveBeenCalled();
+
+    // Confirmar ejecuta onDeleteTransaction y cierra el diálogo
+    await user.click(screen.getByRole('button', { name: /eliminar factura luz/i }));
+    const deleteDialog2 = screen.getByRole('alertdialog', { name: /eliminar movimiento/i });
+    await user.click(
+      within(deleteDialog2).getByRole('button', { name: /eliminar movimiento/i }),
+    );
     expect(onDeleteTransaction).toHaveBeenCalledWith('tx-1');
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+  });
+
+  it('no muestra aviso de ticket cuando el movimiento no tiene ticket y muestra error dentro del diálogo si falla el borrado', async () => {
+    const user = userEvent.setup();
+    const onDeleteTransaction = vi
+      .fn()
+      .mockRejectedValue(new Error('Error al eliminar movimiento.'));
+
+    const txWithoutReceipt: VisibleTransaction = {
+      ...sampleTransactions[0],
+      id: 'tx-no-rec',
+      description: 'Panadería',
+      receiptId: null,
+    };
+
+    render(
+      <TransactionsPanel
+        currency="EUR"
+        accounts={accounts}
+        balances={{ 'acc-shared': 100_000 }}
+        categories={categories}
+        transactions={[txWithoutReceipt]}
+        filters={{}}
+        onFiltersChange={vi.fn()}
+        onCreateTransaction={vi.fn()}
+        onUpdateTransaction={vi.fn()}
+        onDeleteTransaction={onDeleteTransaction}
+      />,
+    );
+
+    await user.click(screen.getByRole('button', { name: /eliminar panadería/i }));
+    const dialog = screen.getByRole('alertdialog', { name: /eliminar movimiento/i });
+    expect(dialog).toHaveTextContent(/panadería/i);
+    expect(dialog).toHaveTextContent(/cuenta casa/i);
+    expect(dialog).not.toHaveTextContent(/ticket adjunto/i);
+
+    await user.click(within(dialog).getByRole('button', { name: /eliminar movimiento/i }));
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent(
+      /error al eliminar movimiento/i,
+    );
+    expect(screen.getByRole('alertdialog')).toBeInTheDocument();
   });
 
   it('deshabilita el botón de añadir y oculta el FAB cuando no hay cuentas activas', () => {

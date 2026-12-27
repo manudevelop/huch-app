@@ -161,9 +161,24 @@ describe('ScheduledPanel', () => {
       receiptFile: ticketFile,
     });
 
-    // Omitir pendiente
+    // Omitir pendiente requiere confirmación con nombre y fecha orientativa
     await user.click(screen.getByRole('button', { name: /omitir factura luz/i }));
+    expect(onSkipOccurrence).not.toHaveBeenCalled();
+
+    const skipDialog = screen.getByRole('alertdialog', { name: /omitir pendiente/i });
+    expect(skipDialog).toHaveTextContent(/factura luz/i);
+    expect(skipDialog).toHaveTextContent(/2027-01-05/);
+    await user.click(within(skipDialog).getByRole('button', { name: 'Cancelar' }));
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+    expect(onSkipOccurrence).not.toHaveBeenCalled();
+
+    await user.click(screen.getByRole('button', { name: /omitir factura luz/i }));
+    const skipDialog2 = screen.getByRole('alertdialog', { name: /omitir pendiente/i });
+    await user.click(
+      within(skipDialog2).getByRole('button', { name: /omitir pendiente/i }),
+    );
     expect(onSkipOccurrence).toHaveBeenCalledWith('rule-1', '2027-01-05');
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
 
     // Abrir modal con botón contextual y verificar error dentro de la modal
     await user.click(screen.getByRole('button', { name: /\+ nueva planificación/i }));
@@ -224,14 +239,84 @@ describe('ScheduledPanel', () => {
     await user.click(within(reopened).getByRole('button', { name: /cancelar/i }));
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
 
-    // Pausar y eliminar regla existente
+    // Pausar sigue siendo inmediato (acción recuperable)
     await user.click(screen.getByRole('button', { name: /pausar factura luz/i }));
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
     expect(onToggleRuleActive).toHaveBeenCalledWith('rule-1', false);
+
+    // Eliminar regla requiere confirmación aclarando que se conservan movimientos ya confirmados
+    await user.click(
+      screen.getByRole('button', { name: /eliminar planificación factura luz/i }),
+    );
+    expect(onDeleteRule).not.toHaveBeenCalled();
+
+    const deleteRuleDialog = screen.getByRole('alertdialog', {
+      name: /eliminar planificación/i,
+    });
+    expect(deleteRuleDialog).toHaveTextContent(/factura luz/i);
+    expect(deleteRuleDialog).toHaveTextContent(/movimientos ya confirmados se conservan/i);
+    await user.click(within(deleteRuleDialog).getByRole('button', { name: 'Cancelar' }));
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+    expect(onDeleteRule).not.toHaveBeenCalled();
 
     await user.click(
       screen.getByRole('button', { name: /eliminar planificación factura luz/i }),
     );
+    const deleteRuleDialog2 = screen.getByRole('alertdialog', {
+      name: /eliminar planificación/i,
+    });
+    await user.click(
+      within(deleteRuleDialog2).getByRole('button', { name: /eliminar planificación/i }),
+    );
     expect(onDeleteRule).toHaveBeenCalledWith('rule-1');
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+  });
+
+  it('mantiene el diálogo abierto con error si falla al eliminar una regla u omitir un pendiente', async () => {
+    const user = userEvent.setup();
+    const onDeleteRule = vi.fn().mockRejectedValue(new Error('Fallo al borrar regla.'));
+    const onSkipOccurrence = vi.fn().mockRejectedValue(new Error('Fallo al omitir.'));
+
+    render(
+      <ScheduledPanel
+        currency="EUR"
+        accounts={accounts}
+        categories={categories}
+        rules={rules}
+        pending={pending}
+        horizonDays={30}
+        onHorizonDaysChange={vi.fn()}
+        onCreateRule={vi.fn()}
+        onUpdateRule={vi.fn()}
+        onToggleRuleActive={vi.fn()}
+        onDeleteRule={onDeleteRule}
+        onConfirmOccurrence={vi.fn()}
+        onSkipOccurrence={onSkipOccurrence}
+      />,
+    );
+
+    await user.click(screen.getByRole('button', { name: /omitir factura luz/i }));
+    const skipDialog = screen.getByRole('alertdialog', { name: /omitir pendiente/i });
+    await user.click(
+      within(skipDialog).getByRole('button', { name: /omitir pendiente/i }),
+    );
+    expect(await within(skipDialog).findByRole('alert')).toHaveTextContent(
+      /fallo al omitir/i,
+    );
+    await user.click(within(skipDialog).getByRole('button', { name: 'Cancelar' }));
+
+    await user.click(
+      screen.getByRole('button', { name: /eliminar planificación factura luz/i }),
+    );
+    const delDialog = screen.getByRole('alertdialog', {
+      name: /eliminar planificación/i,
+    });
+    await user.click(
+      within(delDialog).getByRole('button', { name: /eliminar planificación/i }),
+    );
+    expect(await within(delDialog).findByRole('alert')).toHaveTextContent(
+      /fallo al borrar regla/i,
+    );
   });
 
   it('deshabilita el botón y oculta el FAB cuando no hay cuentas activas', () => {
