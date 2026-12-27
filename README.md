@@ -63,7 +63,7 @@ npm run preview
 | 6 | `budgets-tracking` | Completado | Presupuestos multicuentas/multicategorías (herencia padre -> subcategorías) y seguimiento |
 | UI | `creation-modals-ui` | Completado | Creación de registros en diálogo modal accesible con botón contextual y FAB móvil en las 6 pestañas |
 | 7a | `sync-engine-conflicts` | Completado | `StorageProvider`, deltas/snapshots cifrados E2E, tickets diferidos, detección/resolución de conflictos `UUIDv5` y UI de conflictos |
-| 7b | `google-drive-oauth` | Pendiente | Adaptador de Google Drive, OAuth en Cloudflare Pages Functions, onboarding de 2.º dispositivo y tarjeta de sincronización |
+| 7b | `google-drive-oauth` | Completado | Adaptador de Google Drive, OAuth en Cloudflare Pages Functions, onboarding de 2.º dispositivo y tarjeta de sincronización |
 
 ## Flujo de trabajo (Git Flow + OpenSpec)
 
