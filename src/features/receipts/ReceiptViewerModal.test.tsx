@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { DecryptedReceipt } from './receiptService';
@@ -69,13 +69,62 @@ describe('ReceiptViewerModal', () => {
     await user.upload(replaceInput, newFile);
     expect(onReplaceReceipt).toHaveBeenCalledWith(newFile);
 
-    // Eliminación de ticket
+    // Eliminación de ticket requiere confirmación: primero cancelamos -> visor sigue abierto
     await user.click(screen.getByRole('button', { name: /eliminar ticket/i }));
+    expect(onDeleteReceipt).not.toHaveBeenCalled();
+
+    const confirmDialog = screen.getByRole('alertdialog', { name: /eliminar ticket/i });
+    expect(confirmDialog).toHaveTextContent(/compra semanal/i);
+    expect(confirmDialog).toHaveTextContent(/movimiento se conserva/i);
+    await user.click(within(confirmDialog).getByRole('button', { name: 'Cancelar' }));
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+    expect(onDeleteReceipt).not.toHaveBeenCalled();
+
+    // Reabrimos confirmación y confirmamos -> ejecuta onDeleteReceipt
+    await user.click(screen.getByRole('button', { name: /eliminar ticket/i }));
+    const confirmDialog2 = screen.getByRole('alertdialog', { name: /eliminar ticket/i });
+    await user.click(
+      within(confirmDialog2).getByRole('button', { name: /eliminar ticket/i }),
+    );
     expect(onDeleteReceipt).toHaveBeenCalledWith('rec-1');
 
     // Al desmontar se revoca la Object URL para evitar fugas de memoria
     unmount();
     expect(revokeUrlSpy).toHaveBeenCalledWith('blob:huchapp-ticket-1');
+  });
+
+  it('mantiene abierto el diálogo de confirmación mostrando el error si falla onDeleteReceipt', async () => {
+    vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:huchapp-ticket-err');
+    vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {});
+
+    const user = userEvent.setup();
+    const onDeleteReceipt = vi
+      .fn()
+      .mockRejectedValue(new Error('Fallo al borrar el ticket cifrado.'));
+
+    render(
+      <ReceiptViewerModal
+        receiptId="rec-err"
+        transactionTitle="Farmacia"
+        canMutate={true}
+        onLoadReceipt={vi.fn().mockResolvedValue(makeDecryptedReceipt('rec-err'))}
+        onDeleteReceipt={onDeleteReceipt}
+        onClose={vi.fn()}
+      />,
+    );
+
+    await screen.findByRole('img', { name: /ticket de farmacia/i });
+    await user.click(screen.getByRole('button', { name: /eliminar ticket/i }));
+    const confirmDialog = screen.getByRole('alertdialog', { name: /eliminar ticket/i });
+    await user.click(
+      within(confirmDialog).getByRole('button', { name: /eliminar ticket/i }),
+    );
+
+    expect(await within(confirmDialog).findByRole('alert')).toHaveTextContent(
+      /fallo al borrar el ticket cifrado/i,
+    );
+    expect(screen.getByRole('alertdialog')).toBeInTheDocument();
   });
 
   it('oculta los controles de reemplazo y eliminación cuando canMutate=false (transferencia mixta ajena)', async () => {
