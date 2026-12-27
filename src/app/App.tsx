@@ -18,6 +18,14 @@ import { HouseholdSetupForm } from '../features/household/HouseholdSetupForm';
 import type { Household } from '../features/household/householdRepository';
 import type { SetupHouseholdInput } from '../features/household/householdService';
 import { MasterKeyLockedError } from '../features/receipts/receiptService';
+import type { VisibleScheduledRule } from '../features/scheduled/scheduledRepository';
+import type { PendingOccurrence } from '../features/scheduled/scheduledService';
+import {
+  ScheduledPanel,
+  type ConfirmPendingFormPayload,
+  type CreateScheduledRuleFormPayload,
+  type UpdateScheduledRuleFormPayload,
+} from '../features/scheduled/ScheduledPanel';
 import type { VisibleTransaction } from '../features/transactions/transactionRepository';
 import type { TransactionFilters } from '../features/transactions/transactionService';
 import {
@@ -32,7 +40,7 @@ export interface AppProps {
   servicesFactory?: () => Promise<AppServices>;
 }
 
-type AppTab = 'transactions' | 'accounts' | 'categories' | 'household';
+type AppTab = 'transactions' | 'pending' | 'accounts' | 'categories' | 'household';
 
 export function App({ servicesFactory = createBrowserAppServices }: AppProps) {
   const [services, setServices] = useState<AppServices | null>(null);
@@ -46,6 +54,9 @@ export function App({ servicesFactory = createBrowserAppServices }: AppProps) {
   const [categories, setCategories] = useState<Category[]>([]);
   const [transactions, setTransactions] = useState<VisibleTransaction[]>([]);
   const [txFilters, setTxFilters] = useState<TransactionFilters>({});
+  const [scheduledRules, setScheduledRules] = useState<VisibleScheduledRule[]>([]);
+  const [pendingOccurrences, setPendingOccurrences] = useState<PendingOccurrence[]>([]);
+  const [pendingHorizonDays, setPendingHorizonDays] = useState(30);
   const [masterKeyUnlocked, setMasterKeyUnlocked] = useState(true);
   const [loading, setLoading] = useState(true);
 
@@ -66,25 +77,38 @@ export function App({ servicesFactory = createBrowserAppServices }: AppProps) {
       householdId: string,
       viewerUserId: string,
       filters: TransactionFilters = {},
+      horizonDays = 30,
     ) => {
       await svc.categoryService.ensureDefaultCategories(householdId);
-      const [loadedAccounts, loadedCategories, loadedTransactions, loadedBalances] =
-        await Promise.all([
-          svc.accountService.listVisibleAccounts(householdId, viewerUserId, {
-            includeArchived: true,
-          }),
-          svc.categoryService.listCategories(householdId, { includeArchived: true }),
-          svc.transactionService.listVisibleTransactions(
-            householdId,
-            viewerUserId,
-            filters,
-          ),
-          svc.transactionService.getVisibleAccountBalances(householdId, viewerUserId),
-        ]);
+      const [
+        loadedAccounts,
+        loadedCategories,
+        loadedTransactions,
+        loadedBalances,
+        loadedRules,
+        loadedPending,
+      ] = await Promise.all([
+        svc.accountService.listVisibleAccounts(householdId, viewerUserId, {
+          includeArchived: true,
+        }),
+        svc.categoryService.listCategories(householdId, { includeArchived: true }),
+        svc.transactionService.listVisibleTransactions(
+          householdId,
+          viewerUserId,
+          filters,
+        ),
+        svc.transactionService.getVisibleAccountBalances(householdId, viewerUserId),
+        svc.scheduledService.listVisibleRules(householdId, viewerUserId),
+        svc.scheduledService.listPendingOccurrences(householdId, viewerUserId, {
+          horizonDays,
+        }),
+      ]);
       setAccounts(loadedAccounts);
       setCategories(loadedCategories);
       setTransactions(loadedTransactions);
       setBalances(loadedBalances);
+      setScheduledRules(loadedRules);
+      setPendingOccurrences(loadedPending);
     },
     [],
   );
@@ -128,6 +152,9 @@ export function App({ servicesFactory = createBrowserAppServices }: AppProps) {
     setAccounts([]);
     setBalances({});
     setTransactions([]);
+    setScheduledRules([]);
+    setPendingOccurrences([]);
+    setPendingHorizonDays(30);
     setTxFilters({});
     setActiveTab('transactions');
   }
@@ -204,26 +231,39 @@ export function App({ servicesFactory = createBrowserAppServices }: AppProps) {
     }
   }
 
-  async function refreshAccountsAndLedger(filtersOverride?: TransactionFilters) {
+  async function refreshAccountsAndLedger(
+    filtersOverride?: TransactionFilters,
+    horizonOverride?: number,
+  ) {
     if (!services || !household || !activeUser) return;
     const activeFilters = filtersOverride ?? txFilters;
-    const [list, loadedTransactions, loadedBalances] = await Promise.all([
-      services.accountService.listVisibleAccounts(household.id, activeUser.id, {
-        includeArchived: true,
-      }),
-      services.transactionService.listVisibleTransactions(
-        household.id,
-        activeUser.id,
-        activeFilters,
-      ),
-      services.transactionService.getVisibleAccountBalances(
-        household.id,
-        activeUser.id,
-      ),
-    ]);
+    const activeHorizon = horizonOverride ?? pendingHorizonDays;
+    const [list, loadedTransactions, loadedBalances, loadedRules, loadedPending] =
+      await Promise.all([
+        services.accountService.listVisibleAccounts(household.id, activeUser.id, {
+          includeArchived: true,
+        }),
+        services.transactionService.listVisibleTransactions(
+          household.id,
+          activeUser.id,
+          activeFilters,
+        ),
+        services.transactionService.getVisibleAccountBalances(
+          household.id,
+          activeUser.id,
+        ),
+        services.scheduledService.listVisibleRules(household.id, activeUser.id),
+        services.scheduledService.listPendingOccurrences(
+          household.id,
+          activeUser.id,
+          { horizonDays: activeHorizon },
+        ),
+      ]);
     setAccounts(list);
     setTransactions(loadedTransactions);
     setBalances(loadedBalances);
+    setScheduledRules(loadedRules);
+    setPendingOccurrences(loadedPending);
   }
 
   async function handleCreateAccount(payload: CreateAccountFormPayload) {
@@ -376,6 +416,81 @@ export function App({ servicesFactory = createBrowserAppServices }: AppProps) {
     return unlocked;
   }
 
+  function handleHorizonDaysChange(days: number) {
+    setPendingHorizonDays(days);
+    void refreshAccountsAndLedger(undefined, days);
+  }
+
+  async function handleCreateScheduledRule(
+    payload: CreateScheduledRuleFormPayload,
+  ) {
+    if (!services || !household || !activeUser) return;
+    await services.scheduledService.createRule({
+      householdId: household.id,
+      actorUserId: activeUser.id,
+      ...payload,
+    });
+    await refreshAccountsAndLedger();
+  }
+
+  async function handleUpdateScheduledRule(
+    payload: UpdateScheduledRuleFormPayload,
+  ) {
+    if (!services || !activeUser) return;
+    await services.scheduledService.updateRule({
+      actorUserId: activeUser.id,
+      ...payload,
+    });
+    await refreshAccountsAndLedger();
+  }
+
+  async function handleToggleScheduledRuleActive(
+    ruleId: string,
+    isActive: boolean,
+  ) {
+    if (!services || !activeUser) return;
+    await services.scheduledService.setRuleActive(ruleId, activeUser.id, isActive);
+    await refreshAccountsAndLedger();
+  }
+
+  async function handleDeleteScheduledRule(ruleId: string) {
+    if (!services || !activeUser) return;
+    await services.scheduledService.deleteRule(ruleId, activeUser.id);
+    await refreshAccountsAndLedger();
+  }
+
+  async function handleConfirmPendingOccurrence(
+    payload: ConfirmPendingFormPayload,
+  ) {
+    if (!services || !activeUser) return;
+    try {
+      await services.scheduledService.confirmOccurrence({
+        actorUserId: activeUser.id,
+        ...payload,
+      });
+    } catch (err) {
+      if (err instanceof MasterKeyLockedError) {
+        setMasterKeyUnlocked(false);
+      }
+      await refreshAccountsAndLedger();
+      throw err;
+    }
+    await refreshAccountsAndLedger();
+  }
+
+  async function handleSkipPendingOccurrence(
+    scheduledRuleId: string,
+    occurrenceKey: string,
+  ) {
+    if (!services || !activeUser) return;
+    await services.scheduledService.skipOccurrence({
+      scheduledRuleId,
+      occurrenceKey,
+      actorUserId: activeUser.id,
+    });
+    await refreshAccountsAndLedger();
+  }
+
   async function handleUpdateTransaction(payload: UpdateTransactionFormPayload) {
     if (!services || !activeUser) return;
     await services.transactionService.updateTransaction({
@@ -432,6 +547,7 @@ export function App({ servicesFactory = createBrowserAppServices }: AppProps) {
               {(
                 [
                   { id: 'transactions', label: 'Movimientos' },
+                  { id: 'pending', label: 'Pendientes' },
                   { id: 'accounts', label: 'Cuentas' },
                   { id: 'categories', label: 'Categorías' },
                   { id: 'household', label: 'Hogar' },
@@ -447,11 +563,22 @@ export function App({ servicesFactory = createBrowserAppServices }: AppProps) {
                     onClick={() => setActiveTab(tab.id)}
                     className={
                       selected
-                        ? 'whitespace-nowrap rounded-lg bg-teal-700 px-3.5 py-1.5 text-sm font-semibold text-white'
-                        : 'whitespace-nowrap rounded-lg px-3.5 py-1.5 text-sm font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+                        ? 'inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg bg-teal-700 px-3.5 py-1.5 text-sm font-semibold text-white'
+                        : 'inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg px-3.5 py-1.5 text-sm font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900'
                     }
                   >
-                    {tab.label}
+                    <span>{tab.label}</span>
+                    {tab.id === 'pending' && pendingOccurrences.length > 0 && (
+                      <span
+                        className={
+                          selected
+                            ? 'rounded-full bg-white/20 px-1.5 py-0.5 text-[11px] font-bold text-white'
+                            : 'rounded-full bg-amber-100 px-1.5 py-0.5 text-[11px] font-bold text-amber-800'
+                        }
+                      >
+                        {pendingOccurrences.length}
+                      </span>
+                    )}
                   </button>
                 );
               })}
@@ -518,6 +645,24 @@ export function App({ servicesFactory = createBrowserAppServices }: AppProps) {
             onAttachReceipt={handleAttachReceipt}
             onLoadReceipt={handleLoadReceipt}
             onDeleteReceipt={handleDeleteReceipt}
+          />
+        )}
+
+        {!loading && !initError && household && activeUser && activeTab === 'pending' && (
+          <ScheduledPanel
+            currency={household.currency}
+            accounts={accounts}
+            categories={categories}
+            rules={scheduledRules}
+            pending={pendingOccurrences}
+            horizonDays={pendingHorizonDays}
+            onHorizonDaysChange={handleHorizonDaysChange}
+            onCreateRule={handleCreateScheduledRule}
+            onUpdateRule={handleUpdateScheduledRule}
+            onToggleRuleActive={handleToggleScheduledRuleActive}
+            onDeleteRule={handleDeleteScheduledRule}
+            onConfirmOccurrence={handleConfirmPendingOccurrence}
+            onSkipOccurrence={handleSkipPendingOccurrence}
           />
         )}
 

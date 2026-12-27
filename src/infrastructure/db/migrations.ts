@@ -147,6 +147,69 @@ export const MIGRATIONS: readonly Migration[] = [
         ON receipts(household_id, is_deleted);
     `,
   },
+  {
+    version: 5,
+    name: '005_scheduled_transactions',
+    sql: `
+      CREATE TABLE scheduled_rules (
+        id TEXT PRIMARY KEY,
+        household_id TEXT NOT NULL REFERENCES household(id),
+        type TEXT NOT NULL CHECK (type IN ('expense', 'income')),
+        account_id TEXT NOT NULL REFERENCES accounts(id),
+        category_id TEXT REFERENCES categories(id),
+        name TEXT NOT NULL,
+        expected_amount_cents INTEGER NOT NULL CHECK (expected_amount_cents > 0),
+        recurrence TEXT NOT NULL CHECK (
+          recurrence IN ('once', 'weekly', 'biweekly', 'monthly', 'yearly', 'custom')
+        ),
+        custom_interval_value INTEGER CHECK (
+          (recurrence != 'custom' AND custom_interval_value IS NULL) OR
+          (recurrence = 'custom' AND custom_interval_value IS NOT NULL AND custom_interval_value >= 1)
+        ),
+        custom_interval_unit TEXT CHECK (
+          (recurrence != 'custom' AND custom_interval_unit IS NULL) OR
+          (recurrence = 'custom' AND custom_interval_unit IS NOT NULL AND custom_interval_unit IN ('days', 'weeks', 'months'))
+        ),
+        start_date TEXT NOT NULL,
+        end_date TEXT,
+        date_window_days INTEGER NOT NULL DEFAULT 0 CHECK (date_window_days >= 0),
+        business_day_rule TEXT NOT NULL DEFAULT 'none'
+          CHECK (business_day_rule IN ('none', 'next', 'previous')),
+        description TEXT NOT NULL DEFAULT '',
+        is_active INTEGER NOT NULL DEFAULT 1 CHECK (is_active IN (0, 1)),
+        is_deleted INTEGER NOT NULL DEFAULT 0 CHECK (is_deleted IN (0, 1)),
+        revision INTEGER NOT NULL DEFAULT 1,
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL,
+        CHECK (end_date IS NULL OR end_date >= start_date)
+      );
+
+      CREATE INDEX idx_scheduled_rules_household_active
+        ON scheduled_rules(household_id, is_deleted, is_active);
+
+      CREATE TABLE scheduled_occurrences (
+        id TEXT PRIMARY KEY,
+        household_id TEXT NOT NULL REFERENCES household(id),
+        scheduled_rule_id TEXT NOT NULL REFERENCES scheduled_rules(id),
+        occurrence_key TEXT NOT NULL,
+        status TEXT NOT NULL CHECK (status IN ('confirmed', 'skipped')),
+        transaction_id TEXT REFERENCES transactions(id),
+        acted_by_user_id TEXT NOT NULL REFERENCES users(id),
+        acted_at TEXT NOT NULL,
+        revision INTEGER NOT NULL DEFAULT 1,
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL,
+        UNIQUE (scheduled_rule_id, occurrence_key),
+        CHECK (
+          (status = 'confirmed' AND transaction_id IS NOT NULL) OR
+          (status = 'skipped' AND transaction_id IS NULL)
+        )
+      );
+
+      CREATE INDEX idx_scheduled_occurrences_rule
+        ON scheduled_occurrences(scheduled_rule_id, occurrence_key);
+    `,
+  },
 ];
 
 export async function runMigrations(

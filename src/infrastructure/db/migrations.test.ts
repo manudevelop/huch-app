@@ -32,6 +32,8 @@ describe('SQLite local y migraciones versionadas', () => {
     expect(tableNames).toContain('categories');
     expect(tableNames).toContain('transactions');
     expect(tableNames).toContain('receipts');
+    expect(tableNames).toContain('scheduled_rules');
+    expect(tableNames).toContain('scheduled_occurrences');
 
     const applied = await db.query<{ version: number; name: string }>(
       'SELECT version, name FROM schema_migrations ORDER BY version',
@@ -41,6 +43,7 @@ describe('SQLite local y migraciones versionadas', () => {
       { version: 2, name: '002_accounts_and_categories' },
       { version: 3, name: '003_transactions' },
       { version: 4, name: '004_receipts' },
+      { version: 5, name: '005_scheduled_transactions' },
     ]);
   });
 
@@ -66,19 +69,114 @@ describe('SQLite local y migraciones versionadas', () => {
     const applied = await db.query<{ version: number }>(
       'SELECT version FROM schema_migrations',
     );
-    expect(applied).toHaveLength(4);
+    expect(applied).toHaveLength(5);
   });
 
-  it('aplica solo la migración 004 sobre una BD que ya tenía aplicadas 001, 002 y 003', async () => {
+  it('aplica solo la migración 005 sobre una BD que ya tenía aplicadas 001..004', async () => {
     db = await createInMemorySqliteExecutor();
-    await runMigrations(db, [MIGRATIONS[0], MIGRATIONS[1], MIGRATIONS[2]]);
+    await runMigrations(db, [MIGRATIONS[0], MIGRATIONS[1], MIGRATIONS[2], MIGRATIONS[3]]);
 
     await runMigrations(db);
 
     const applied = await db.query<{ version: number }>(
       'SELECT version FROM schema_migrations ORDER BY version',
     );
-    expect(applied.map((r) => r.version)).toEqual([1, 2, 3, 4]);
+    expect(applied.map((r) => r.version)).toEqual([1, 2, 3, 4, 5]);
+  });
+
+  it('hace cumplir los CHECK y UNIQUE de scheduled_rules y scheduled_occurrences', async () => {
+    db = await createInMemorySqliteExecutor();
+    await runMigrations(db);
+
+    await db.exec(
+      `INSERT INTO household (
+        id, name, currency, kdf_salt, kdf_iterations,
+        key_check_ciphertext, key_check_iv, revision, created_at, updated_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      ['hh-1', 'Casa', 'EUR', 'salt', 1000, 'cipher', 'iv', 1, '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z'],
+    );
+    await db.exec(
+      `INSERT INTO users (
+        id, household_id, name, pin_hash, pin_salt, pin_iterations,
+        is_active, revision, created_at, updated_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      ['u-1', 'hh-1', 'Ana', 'hash', 'salt', 1000, 1, 1, '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z'],
+    );
+    await db.exec(
+      `INSERT INTO accounts (
+        id, household_id, name, type, visibility, owner_user_id,
+        initial_balance_cents, is_archived, revision, created_at, updated_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      ['acc-1', 'hh-1', 'Casa', 'checking', 'shared', null, 0, 0, 1, '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z'],
+    );
+
+    // custom sin intervalo -> falla CHECK
+    await expect(
+      db.exec(
+        `INSERT INTO scheduled_rules (
+          id, household_id, type, account_id, category_id, name, expected_amount_cents,
+          recurrence, custom_interval_value, custom_interval_unit, start_date, end_date,
+          date_window_days, business_day_rule, description, is_active, is_deleted,
+          revision, created_at, updated_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        ['sr-bad', 'hh-1', 'expense', 'acc-1', null, 'Mala', 1000, 'custom', null, null, '2027-01-01', null, 0, 'none', '', 1, 0, 1, '2026-12-27T00:00:00Z', '2026-12-27T00:00:00Z'],
+      ),
+    ).rejects.toThrow();
+
+    // end_date < start_date -> falla CHECK
+    await expect(
+      db.exec(
+        `INSERT INTO scheduled_rules (
+          id, household_id, type, account_id, category_id, name, expected_amount_cents,
+          recurrence, custom_interval_value, custom_interval_unit, start_date, end_date,
+          date_window_days, business_day_rule, description, is_active, is_deleted,
+          revision, created_at, updated_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        ['sr-bad2', 'hh-1', 'expense', 'acc-1', null, 'Mala', 1000, 'monthly', null, null, '2027-05-01', '2027-04-01', 0, 'none', '', 1, 0, 1, '2026-12-27T00:00:00Z', '2026-12-27T00:00:00Z'],
+      ),
+    ).rejects.toThrow();
+
+    // Regla válida
+    await db.exec(
+      `INSERT INTO scheduled_rules (
+        id, household_id, type, account_id, category_id, name, expected_amount_cents,
+        recurrence, custom_interval_value, custom_interval_unit, start_date, end_date,
+        date_window_days, business_day_rule, description, is_active, is_deleted,
+        revision, created_at, updated_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      ['sr-1', 'hh-1', 'expense', 'acc-1', null, 'Alquiler', 85000, 'monthly', null, null, '2027-01-01', null, 0, 'none', '', 1, 0, 1, '2026-12-27T00:00:00Z', '2026-12-27T00:00:00Z'],
+    );
+
+    // confirmed sin transaction_id -> falla CHECK
+    await expect(
+      db.exec(
+        `INSERT INTO scheduled_occurrences (
+          id, household_id, scheduled_rule_id, occurrence_key, status, transaction_id,
+          acted_by_user_id, acted_at, revision, created_at, updated_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        ['occ-bad', 'hh-1', 'sr-1', '2027-01-01', 'confirmed', null, 'u-1', '2027-01-01T00:00:00Z', 1, '2027-01-01T00:00:00Z', '2027-01-01T00:00:00Z'],
+      ),
+    ).rejects.toThrow();
+
+    // skipped válido
+    await db.exec(
+      `INSERT INTO scheduled_occurrences (
+        id, household_id, scheduled_rule_id, occurrence_key, status, transaction_id,
+        acted_by_user_id, acted_at, revision, created_at, updated_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      ['occ-1', 'hh-1', 'sr-1', '2027-01-01', 'skipped', null, 'u-1', '2027-01-01T00:00:00Z', 1, '2027-01-01T00:00:00Z', '2027-01-01T00:00:00Z'],
+    );
+
+    // Duplicar (scheduled_rule_id, occurrence_key) -> falla UNIQUE
+    await expect(
+      db.exec(
+        `INSERT INTO scheduled_occurrences (
+          id, household_id, scheduled_rule_id, occurrence_key, status, transaction_id,
+          acted_by_user_id, acted_at, revision, created_at, updated_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        ['occ-2', 'hh-1', 'sr-1', '2027-01-01', 'skipped', null, 'u-1', '2027-01-01T00:00:00Z', 1, '2027-01-01T00:00:00Z', '2027-01-01T00:00:00Z'],
+      ),
+    ).rejects.toThrow();
   });
 
   it('hace cumplir las restricciones e índice único parcial de receipts (máx. 1 ticket activo por movimiento)', async () => {

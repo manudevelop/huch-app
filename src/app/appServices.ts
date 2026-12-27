@@ -24,6 +24,10 @@ import {
   type ReceiptService,
 } from '../features/receipts/receiptService';
 import {
+  createScheduledService,
+  type ScheduledService,
+} from '../features/scheduled/scheduledService';
+import {
   createTransactionService,
   type TransactionService,
 } from '../features/transactions/transactionService';
@@ -50,6 +54,7 @@ export interface AppServices {
   readonly categoryService: CategoryService;
   readonly transactionService: TransactionService;
   readonly receiptService: ReceiptService;
+  readonly scheduledService: ScheduledService;
 }
 
 export interface CreateAppServicesOptions {
@@ -92,6 +97,10 @@ export async function createAppServices(
     compressor,
     getMasterKey: () => householdService.getMasterKey(),
   });
+  const scheduledService = createScheduledService({
+    db,
+    receiptService,
+  });
 
   return {
     db,
@@ -104,6 +113,7 @@ export async function createAppServices(
     categoryService: createCategoryService(db),
     transactionService,
     receiptService,
+    scheduledService,
   };
 }
 
