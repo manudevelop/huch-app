@@ -32,10 +32,14 @@ import {
   type CreateScheduledRuleFormPayload,
   type UpdateScheduledRuleFormPayload,
 } from '../features/scheduled/ScheduledPanel';
+import type { DriveConnectionState } from '../features/sync/cloudSyncController';
+import { DriveSyncCard } from '../features/sync/DriveSyncCard';
+import { JoinHouseholdDriveCard } from '../features/sync/JoinHouseholdDriveCard';
 import { SyncConflictsModal } from '../features/sync/SyncConflictsModal';
 import type {
   SyncConflict,
   SyncConflictChoice,
+  SyncRunSummary,
 } from '../features/sync/syncTypes';
 import type { VisibleTransaction } from '../features/transactions/transactionRepository';
 import type { TransactionFilters } from '../features/transactions/transactionService';
@@ -86,6 +90,16 @@ export function App({ servicesFactory = createBrowserAppServices }: AppProps) {
   const [budgetReferenceDate, setBudgetReferenceDate] = useState(getTodayIso);
   const [conflicts, setConflicts] = useState<SyncConflict[]>([]);
   const [conflictsModalOpen, setConflictsModalOpen] = useState(false);
+  const [driveState, setDriveState] = useState<DriveConnectionState>({
+    status: 'disconnected',
+    isOAuthConfigured: false,
+    folderId: null,
+    folderName: null,
+    autoSyncOnOnline: true,
+    lastSyncedAt: null,
+  });
+  const [oauthNotice, setOauthNotice] = useState<string | null>(null);
+  const [onboardingMode, setOnboardingMode] = useState<'create' | 'join'>('create');
   const [masterKeyUnlocked, setMasterKeyUnlocked] = useState(true);
   const [loading, setLoading] = useState(true);
 
@@ -98,6 +112,7 @@ export function App({ servicesFactory = createBrowserAppServices }: AppProps) {
     setHousehold(loadedHousehold);
     setMembers(loadedMembers);
     setMasterKeyUnlocked(loadedHousehold ? unlocked : true);
+    setDriveState(svc.cloudSync.getState());
   }, []);
 
   const loadUserScopedData = useCallback(
@@ -137,9 +152,7 @@ export function App({ servicesFactory = createBrowserAppServices }: AppProps) {
         svc.budgetService.listVisibleBudgets(householdId, viewerUserId, {
           referenceDate: budgetRefDate,
         }),
-        svc.syncService
-          ? svc.syncService.listVisibleConflicts(householdId, viewerUserId)
-          : Promise.resolve([]),
+        svc.cloudSync.listVisibleConflicts(householdId, viewerUserId),
       ]);
       setAccounts(loadedAccounts);
       setCategories(loadedCategories);
@@ -165,7 +178,32 @@ export function App({ servicesFactory = createBrowserAppServices }: AppProps) {
           return;
         }
         setServices(svc);
+
+        if (typeof window !== 'undefined' && window.location.search) {
+          try {
+            const handled = await svc.cloudSync.handleOAuthCallback(
+              window.location.search,
+            );
+            if (handled) {
+              const cleanUrl = `${window.location.origin}${window.location.pathname}${window.location.hash}`;
+              window.history.replaceState({}, '', cleanUrl);
+              setOauthNotice('Google Drive conectado correctamente en este dispositivo.');
+            }
+          } catch (oauthErr) {
+            const cleanUrl = `${window.location.origin}${window.location.pathname}${window.location.hash}`;
+            window.history.replaceState({}, '', cleanUrl);
+            setOauthNotice(
+              oauthErr instanceof Error
+                ? oauthErr.message
+                : 'No se pudo completar la autorización de Google Drive.',
+            );
+          }
+        }
+
         await loadBaseState(svc);
+        if (svc.cloudSync.getState().status === 'oauth_connected_no_folder') {
+          setOnboardingMode('join');
+        }
       } catch (err) {
         if (!cancelled) {
           setInitError(
@@ -314,9 +352,7 @@ export function App({ servicesFactory = createBrowserAppServices }: AppProps) {
       services.budgetService.listVisibleBudgets(household.id, activeUser.id, {
         referenceDate: activeBudgetDate,
       }),
-      services.syncService
-        ? services.syncService.listVisibleConflicts(household.id, activeUser.id)
-        : Promise.resolve([]),
+      services.cloudSync.listVisibleConflicts(household.id, activeUser.id),
     ]);
     setAccounts(list);
     setTransactions(loadedTransactions);
@@ -331,10 +367,126 @@ export function App({ servicesFactory = createBrowserAppServices }: AppProps) {
     conflictId: string,
     choice: SyncConflictChoice,
   ) {
-    if (!services?.syncService || !activeUser) return;
-    await services.syncService.resolveConflict(conflictId, choice, activeUser.id);
+    if (!services || !activeUser) return;
+    await services.cloudSync.resolveConflict(conflictId, choice, activeUser.id);
     await refreshAccountsAndLedger();
   }
+
+  async function handleStartDriveConnect() {
+    if (!services || typeof window === 'undefined') return;
+    const redirectUri = `${window.location.origin}${window.location.pathname}`;
+    const authUrl = await services.cloudSync.buildConnectUrl(redirectUri);
+    window.location.assign(authUrl);
+  }
+
+  async function handleCreateDriveFolder(folderName: string) {
+    if (!services) return;
+    const nextState = await services.cloudSync.createHouseholdFolder(folderName);
+    setDriveState(nextState);
+  }
+
+  function handleLinkDriveFolder(folderIdOrUrl: string) {
+    if (!services) return;
+    const nextState = services.cloudSync.linkHouseholdFolder(folderIdOrUrl);
+    setDriveState(nextState);
+  }
+
+  function handleToggleDriveAutoSync(enabled: boolean) {
+    if (!services) return;
+    const nextState = services.cloudSync.setAutoSyncOnOnline(enabled);
+    setDriveState(nextState);
+  }
+
+  function handleDisconnectDrive() {
+    if (!services) return;
+    const nextState = services.cloudSync.disconnect();
+    setDriveState(nextState);
+  }
+
+  async function handleSyncNow(): Promise<SyncRunSummary> {
+    if (!services) {
+      throw new Error('Los servicios de la aplicación aún no están listos.');
+    }
+    try {
+      const summary = await services.cloudSync.syncNow();
+      setDriveState(services.cloudSync.getState());
+      await loadBaseState(services);
+      await refreshAccountsAndLedger();
+      return summary;
+    } catch (err) {
+      if (err instanceof MasterKeyLockedError) {
+        setMasterKeyUnlocked(false);
+      }
+      throw err;
+    }
+  }
+
+  async function handleJoinHouseholdFromDrive(
+    folderIdOrUrl: string,
+    masterPassphrase: string,
+  ) {
+    if (!services) return;
+    const linked = services.cloudSync.linkHouseholdFolder(folderIdOrUrl);
+    setDriveState(linked);
+    await services.cloudSync.hydrateExistingHousehold(masterPassphrase);
+    await loadBaseState(services);
+  }
+
+  useEffect(() => {
+    if (
+      !services ||
+      !household ||
+      !activeUser ||
+      !masterKeyUnlocked ||
+      driveState.status !== 'connected' ||
+      !driveState.autoSyncOnOnline
+    ) {
+      return;
+    }
+
+    let syncing = false;
+    function handleOnline() {
+      if (syncing || !services) return;
+      syncing = true;
+      void services.cloudSync
+        .syncNow()
+        .then(async () => {
+          setDriveState(services.cloudSync.getState());
+          await loadBaseState(services);
+          await loadUserScopedData(
+            services,
+            household!.id,
+            activeUser!.id,
+            txFilters,
+            pendingHorizonDays,
+            budgetReferenceDate,
+          );
+        })
+        .catch(() => {
+          // Falla silenciosamente si la red aún no está estable; el usuario puede reintentar en Hogar.
+        })
+        .finally(() => {
+          syncing = false;
+        });
+    }
+
+    window.addEventListener('online', handleOnline);
+    return () => {
+      window.removeEventListener('online', handleOnline);
+    };
+  }, [
+    services,
+    household,
+    activeUser,
+    masterKeyUnlocked,
+    driveState.status,
+    driveState.autoSyncOnOnline,
+    loadBaseState,
+    loadUserScopedData,
+    txFilters,
+    pendingHorizonDays,
+    budgetReferenceDate,
+  ]);
 
   async function handleCreateAccount(payload: CreateAccountFormPayload) {
     if (!services || !household || !activeUser) return;
@@ -717,8 +869,59 @@ export function App({ servicesFactory = createBrowserAppServices }: AppProps) {
           </section>
         )}
 
+        {oauthNotice && (
+          <div
+            role="status"
+            className="flex items-center justify-between gap-2 rounded-xl border border-teal-200 bg-teal-50 px-4 py-2.5 text-xs font-medium text-teal-900"
+          >
+            <span>{oauthNotice}</span>
+            <button
+              type="button"
+              onClick={() => setOauthNotice(null)}
+              className="font-semibold text-teal-800 hover:underline"
+            >
+              Cerrar
+            </button>
+          </div>
+        )}
+
         {!loading && !initError && !household && (
-          <HouseholdSetupForm onSubmit={handleSetupHousehold} />
+          <div className="space-y-4">
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={() => setOnboardingMode('create')}
+                className={
+                  onboardingMode === 'create'
+                    ? 'rounded-xl bg-teal-700 px-4 py-2 text-sm font-semibold text-white'
+                    : 'rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50'
+                }
+              >
+                Nuevo hogar
+              </button>
+              <button
+                type="button"
+                onClick={() => setOnboardingMode('join')}
+                className={
+                  onboardingMode === 'join'
+                    ? 'rounded-xl bg-teal-700 px-4 py-2 text-sm font-semibold text-white'
+                    : 'rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50'
+                }
+              >
+                Unirme desde Google Drive
+              </button>
+            </div>
+
+            {onboardingMode === 'create' ? (
+              <HouseholdSetupForm onSubmit={handleSetupHousehold} />
+            ) : (
+              <JoinHouseholdDriveCard
+                state={driveState}
+                onStartConnect={handleStartDriveConnect}
+                onJoinHousehold={handleJoinHouseholdFromDrive}
+              />
+            )}
+          </div>
         )}
 
         {!loading && !initError && household && !activeUser && (
@@ -831,6 +1034,18 @@ export function App({ servicesFactory = createBrowserAppServices }: AppProps) {
             <HouseholdSettingsCard
               household={household}
               onRenameHousehold={handleRenameHousehold}
+            />
+            <DriveSyncCard
+              householdName={household.name}
+              state={driveState}
+              openConflictsCount={conflicts.length}
+              onStartConnect={handleStartDriveConnect}
+              onCreateFolder={handleCreateDriveFolder}
+              onLinkFolder={handleLinkDriveFolder}
+              onSyncNow={handleSyncNow}
+              onToggleAutoSync={handleToggleDriveAutoSync}
+              onDisconnect={handleDisconnectDrive}
+              onOpenConflicts={() => setConflictsModalOpen(true)}
             />
             <MembersPanel
               currentUser={activeUser}
