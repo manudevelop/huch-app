@@ -8,6 +8,12 @@ import {
 import { MembersPanel } from '../features/auth/MembersPanel';
 import type { Member } from '../features/auth/memberRepository';
 import { PinLoginView } from '../features/auth/PinLoginView';
+import type { BudgetProgress } from '../features/budgets/budgetService';
+import {
+  BudgetsPanel,
+  type CreateBudgetFormPayload,
+  type UpdateBudgetFormPayload,
+} from '../features/budgets/BudgetsPanel';
 import type { Category } from '../features/categories/categoryRepository';
 import {
   CategoriesPanel,
@@ -40,7 +46,21 @@ export interface AppProps {
   servicesFactory?: () => Promise<AppServices>;
 }
 
-type AppTab = 'transactions' | 'pending' | 'accounts' | 'categories' | 'household';
+type AppTab =
+  | 'transactions'
+  | 'pending'
+  | 'budgets'
+  | 'accounts'
+  | 'categories'
+  | 'household';
+
+function getTodayIso(): string {
+  const now = new Date();
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, '0');
+  const d = String(now.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
 
 export function App({ servicesFactory = createBrowserAppServices }: AppProps) {
   const [services, setServices] = useState<AppServices | null>(null);
@@ -57,6 +77,8 @@ export function App({ servicesFactory = createBrowserAppServices }: AppProps) {
   const [scheduledRules, setScheduledRules] = useState<VisibleScheduledRule[]>([]);
   const [pendingOccurrences, setPendingOccurrences] = useState<PendingOccurrence[]>([]);
   const [pendingHorizonDays, setPendingHorizonDays] = useState(30);
+  const [budgets, setBudgets] = useState<BudgetProgress[]>([]);
+  const [budgetReferenceDate, setBudgetReferenceDate] = useState(getTodayIso);
   const [masterKeyUnlocked, setMasterKeyUnlocked] = useState(true);
   const [loading, setLoading] = useState(true);
 
@@ -78,6 +100,7 @@ export function App({ servicesFactory = createBrowserAppServices }: AppProps) {
       viewerUserId: string,
       filters: TransactionFilters = {},
       horizonDays = 30,
+      budgetRefDate = getTodayIso(),
     ) => {
       await svc.categoryService.ensureDefaultCategories(householdId);
       const [
@@ -87,6 +110,7 @@ export function App({ servicesFactory = createBrowserAppServices }: AppProps) {
         loadedBalances,
         loadedRules,
         loadedPending,
+        loadedBudgets,
       ] = await Promise.all([
         svc.accountService.listVisibleAccounts(householdId, viewerUserId, {
           includeArchived: true,
@@ -102,6 +126,9 @@ export function App({ servicesFactory = createBrowserAppServices }: AppProps) {
         svc.scheduledService.listPendingOccurrences(householdId, viewerUserId, {
           horizonDays,
         }),
+        svc.budgetService.listVisibleBudgets(householdId, viewerUserId, {
+          referenceDate: budgetRefDate,
+        }),
       ]);
       setAccounts(loadedAccounts);
       setCategories(loadedCategories);
@@ -109,6 +136,7 @@ export function App({ servicesFactory = createBrowserAppServices }: AppProps) {
       setBalances(loadedBalances);
       setScheduledRules(loadedRules);
       setPendingOccurrences(loadedPending);
+      setBudgets(loadedBudgets);
     },
     [],
   );
@@ -155,6 +183,8 @@ export function App({ servicesFactory = createBrowserAppServices }: AppProps) {
     setScheduledRules([]);
     setPendingOccurrences([]);
     setPendingHorizonDays(30);
+    setBudgets([]);
+    setBudgetReferenceDate(getTodayIso());
     setTxFilters({});
     setActiveTab('transactions');
   }
@@ -234,36 +264,48 @@ export function App({ servicesFactory = createBrowserAppServices }: AppProps) {
   async function refreshAccountsAndLedger(
     filtersOverride?: TransactionFilters,
     horizonOverride?: number,
+    budgetRefDateOverride?: string,
   ) {
     if (!services || !household || !activeUser) return;
     const activeFilters = filtersOverride ?? txFilters;
     const activeHorizon = horizonOverride ?? pendingHorizonDays;
-    const [list, loadedTransactions, loadedBalances, loadedRules, loadedPending] =
-      await Promise.all([
-        services.accountService.listVisibleAccounts(household.id, activeUser.id, {
-          includeArchived: true,
-        }),
-        services.transactionService.listVisibleTransactions(
-          household.id,
-          activeUser.id,
-          activeFilters,
-        ),
-        services.transactionService.getVisibleAccountBalances(
-          household.id,
-          activeUser.id,
-        ),
-        services.scheduledService.listVisibleRules(household.id, activeUser.id),
-        services.scheduledService.listPendingOccurrences(
-          household.id,
-          activeUser.id,
-          { horizonDays: activeHorizon },
-        ),
-      ]);
+    const activeBudgetDate = budgetRefDateOverride ?? budgetReferenceDate;
+    const [
+      list,
+      loadedTransactions,
+      loadedBalances,
+      loadedRules,
+      loadedPending,
+      loadedBudgets,
+    ] = await Promise.all([
+      services.accountService.listVisibleAccounts(household.id, activeUser.id, {
+        includeArchived: true,
+      }),
+      services.transactionService.listVisibleTransactions(
+        household.id,
+        activeUser.id,
+        activeFilters,
+      ),
+      services.transactionService.getVisibleAccountBalances(
+        household.id,
+        activeUser.id,
+      ),
+      services.scheduledService.listVisibleRules(household.id, activeUser.id),
+      services.scheduledService.listPendingOccurrences(
+        household.id,
+        activeUser.id,
+        { horizonDays: activeHorizon },
+      ),
+      services.budgetService.listVisibleBudgets(household.id, activeUser.id, {
+        referenceDate: activeBudgetDate,
+      }),
+    ]);
     setAccounts(list);
     setTransactions(loadedTransactions);
     setBalances(loadedBalances);
     setScheduledRules(loadedRules);
     setPendingOccurrences(loadedPending);
+    setBudgets(loadedBudgets);
   }
 
   async function handleCreateAccount(payload: CreateAccountFormPayload) {
@@ -491,6 +533,36 @@ export function App({ servicesFactory = createBrowserAppServices }: AppProps) {
     await refreshAccountsAndLedger();
   }
 
+  function handleBudgetReferenceDateChange(nextDate: string) {
+    setBudgetReferenceDate(nextDate);
+    void refreshAccountsAndLedger(undefined, undefined, nextDate);
+  }
+
+  async function handleCreateBudget(payload: CreateBudgetFormPayload) {
+    if (!services || !household || !activeUser) return;
+    await services.budgetService.createBudget({
+      householdId: household.id,
+      actorUserId: activeUser.id,
+      ...payload,
+    });
+    await refreshAccountsAndLedger();
+  }
+
+  async function handleUpdateBudget(payload: UpdateBudgetFormPayload) {
+    if (!services || !activeUser) return;
+    await services.budgetService.updateBudget({
+      actorUserId: activeUser.id,
+      ...payload,
+    });
+    await refreshAccountsAndLedger();
+  }
+
+  async function handleDeleteBudget(budgetId: string) {
+    if (!services || !activeUser) return;
+    await services.budgetService.deleteBudget(budgetId, activeUser.id);
+    await refreshAccountsAndLedger();
+  }
+
   async function handleUpdateTransaction(payload: UpdateTransactionFormPayload) {
     if (!services || !activeUser) return;
     await services.transactionService.updateTransaction({
@@ -548,6 +620,7 @@ export function App({ servicesFactory = createBrowserAppServices }: AppProps) {
                 [
                   { id: 'transactions', label: 'Movimientos' },
                   { id: 'pending', label: 'Pendientes' },
+                  { id: 'budgets', label: 'Presupuestos' },
                   { id: 'accounts', label: 'Cuentas' },
                   { id: 'categories', label: 'Categorías' },
                   { id: 'household', label: 'Hogar' },
@@ -663,6 +736,20 @@ export function App({ servicesFactory = createBrowserAppServices }: AppProps) {
             onDeleteRule={handleDeleteScheduledRule}
             onConfirmOccurrence={handleConfirmPendingOccurrence}
             onSkipOccurrence={handleSkipPendingOccurrence}
+          />
+        )}
+
+        {!loading && !initError && household && activeUser && activeTab === 'budgets' && (
+          <BudgetsPanel
+            currency={household.currency}
+            accounts={accounts}
+            categories={categories}
+            budgets={budgets}
+            referenceDate={budgetReferenceDate}
+            onReferenceDateChange={handleBudgetReferenceDateChange}
+            onCreateBudget={handleCreateBudget}
+            onUpdateBudget={handleUpdateBudget}
+            onDeleteBudget={handleDeleteBudget}
           />
         )}
 

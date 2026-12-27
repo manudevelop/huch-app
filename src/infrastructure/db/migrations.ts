@@ -210,6 +210,52 @@ export const MIGRATIONS: readonly Migration[] = [
         ON scheduled_occurrences(scheduled_rule_id, occurrence_key);
     `,
   },
+  {
+    version: 6,
+    name: '006_budgets',
+    sql: `
+      CREATE TABLE budgets (
+        id TEXT PRIMARY KEY,
+        household_id TEXT NOT NULL REFERENCES household(id),
+        name TEXT NOT NULL,
+        limit_cents INTEGER NOT NULL CHECK (limit_cents > 0),
+        period_type TEXT NOT NULL CHECK (
+          period_type IN ('weekly', 'biweekly', 'monthly', 'yearly', 'custom')
+        ),
+        start_date TEXT NOT NULL,
+        end_date TEXT,
+        visibility TEXT NOT NULL CHECK (visibility IN ('shared', 'personal')),
+        owner_user_id TEXT REFERENCES users(id),
+        is_deleted INTEGER NOT NULL DEFAULT 0 CHECK (is_deleted IN (0, 1)),
+        revision INTEGER NOT NULL DEFAULT 1,
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL,
+        CHECK (
+          (visibility = 'shared' AND owner_user_id IS NULL) OR
+          (visibility = 'personal' AND owner_user_id IS NOT NULL)
+        ),
+        CHECK (
+          (period_type != 'custom') OR
+          (end_date IS NOT NULL AND end_date >= start_date)
+        )
+      );
+
+      CREATE INDEX idx_budgets_household_visibility
+        ON budgets(household_id, is_deleted, visibility, owner_user_id);
+
+      CREATE TABLE budget_accounts (
+        budget_id TEXT NOT NULL REFERENCES budgets(id) ON DELETE CASCADE,
+        account_id TEXT NOT NULL REFERENCES accounts(id),
+        PRIMARY KEY (budget_id, account_id)
+      );
+
+      CREATE TABLE budget_categories (
+        budget_id TEXT NOT NULL REFERENCES budgets(id) ON DELETE CASCADE,
+        category_id TEXT NOT NULL REFERENCES categories(id),
+        PRIMARY KEY (budget_id, category_id)
+      );
+    `,
+  },
 ];
 
 export async function runMigrations(
