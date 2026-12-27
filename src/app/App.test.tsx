@@ -6,6 +6,7 @@ import { createMemoryKeyVault } from '../infrastructure/crypto/keyVault';
 import { createInMemorySqliteExecutor } from '../infrastructure/db/sqliteMemory';
 import type { SqlExecutor } from '../infrastructure/db/types';
 import { createMemoryReceiptBlobStore } from '../infrastructure/storage/receiptBlobStore';
+import { createMemoryStorageProvider } from '../infrastructure/storage/storageProvider';
 import { App } from './App';
 import { createAppServices, type AppServices } from './appServices';
 
@@ -504,5 +505,148 @@ describe('App', () => {
     await user.click(screen.getByRole('tab', { name: /presupuestos/i }));
     expect(await screen.findByText('Tope Casa')).toBeInTheDocument();
     expect(screen.queryByText('Caprichos Ana')).not.toBeInTheDocument();
+  }, 15_000);
+
+  it('muestra aviso y modal de conflictos solo al usuario autorizado y actualiza los datos al resolverlos', async () => {
+    setNavigatorOnline(true);
+    const user = userEvent.setup();
+    const cloud = createMemoryStorageProvider();
+
+    // Preparar 2 dispositivos compartiendo cloud con un conflicto compartido y otro personal de Ana
+    const dbA = await createInMemorySqliteExecutor();
+    const dbB = await createInMemorySqliteExecutor();
+    openDbs.push(dbA, dbB);
+
+    const svcA = await createAppServices(dbA, {
+      cryptoConfig: FAST_CRYPTO,
+      storageProvider: cloud,
+    });
+    const svcB = await createAppServices(dbB, {
+      cryptoConfig: FAST_CRYPTO,
+      storageProvider: cloud,
+    });
+
+    const { household, firstMember: ana } =
+      await svcA.householdService.setupHousehold({
+        householdName: 'Casa UI Conflict',
+        currency: 'EUR',
+        masterPassphrase: 'clave-ui-conflict',
+        masterPassphraseConfirm: 'clave-ui-conflict',
+        firstMemberName: 'Ana',
+        firstMemberPin: '1234',
+      });
+    const luis = await svcA.memberService.addMember({
+      householdId: household.id,
+      name: 'Luis',
+      pin: '5678',
+    });
+    const sharedAcc = await svcA.accountService.createAccount({
+      householdId: household.id,
+      creatorUserId: ana.id,
+      name: 'Cuenta Casa',
+      type: 'checking',
+      visibility: 'shared',
+      initialBalanceCents: 100_000,
+    });
+    const personalAcc = await svcA.accountService.createAccount({
+      householdId: household.id,
+      creatorUserId: ana.id,
+      name: 'Ahorro Privado Ana',
+      type: 'savings',
+      visibility: 'personal',
+      initialBalanceCents: 20_000,
+    });
+    const personalTx = await svcA.transactionService.createTransaction({
+      householdId: household.id,
+      actorUserId: ana.id,
+      type: 'expense',
+      accountId: personalAcc.id,
+      amountCents: 1000,
+      transactionDate: '2027-01-10',
+      description: 'Secreto Ana',
+    });
+    const sharedTx = await svcA.transactionService.createTransaction({
+      householdId: household.id,
+      actorUserId: ana.id,
+      type: 'expense',
+      accountId: sharedAcc.id,
+      amountCents: 4000,
+      transactionDate: '2027-01-10',
+      description: 'Compra compartida',
+    });
+
+    await svcA.syncService!.syncNow();
+    await svcB.syncService!.hydrateFromRemote('clave-ui-conflict');
+
+    // Divergencias offline en ambos
+    await svcA.transactionService.updateTransaction({
+      transactionId: personalTx.id,
+      actorUserId: ana.id,
+      accountId: personalAcc.id,
+      counterpartAccountId: null,
+      amountCents: 1200,
+      categoryId: null,
+      transactionDate: '2027-01-10',
+      description: 'Secreto A',
+    });
+    await svcB.transactionService.updateTransaction({
+      transactionId: personalTx.id,
+      actorUserId: ana.id,
+      accountId: personalAcc.id,
+      counterpartAccountId: null,
+      amountCents: 1800,
+      categoryId: null,
+      transactionDate: '2027-01-10',
+      description: 'Secreto B',
+    });
+    await svcA.transactionService.updateTransaction({
+      transactionId: sharedTx.id,
+      actorUserId: ana.id,
+      accountId: sharedAcc.id,
+      counterpartAccountId: null,
+      amountCents: 4500,
+      categoryId: null,
+      transactionDate: '2027-01-10',
+      description: 'Compra Ana',
+    });
+    await svcB.transactionService.updateTransaction({
+      transactionId: sharedTx.id,
+      actorUserId: luis.id,
+      accountId: sharedAcc.id,
+      counterpartAccountId: null,
+      amountCents: 5200,
+      categoryId: null,
+      transactionDate: '2027-01-10',
+      description: 'Compra Luis',
+    });
+
+    await svcA.syncService!.syncNow();
+    await svcB.syncService!.syncNow();
+
+    // Montar App sobre dispositivo B y entrar como Luis -> solo ve 1 conflicto (el compartido)
+    render(<App servicesFactory={async () => svcB} />);
+    await user.click(await screen.findByRole('button', { name: /luis/i }));
+    await user.type(screen.getByLabelText(/pin de luis/i), '5678');
+    await user.click(screen.getByRole('button', { name: /entrar/i }));
+
+    expect(
+      await screen.findByText(/1 conflicto de sincronización/i),
+    ).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /revisar conflictos/i }));
+
+    const dialog = screen.getByRole('dialog', {
+      name: /conflictos de sincronización/i,
+    });
+    expect(dialog).toHaveTextContent(/compra luis/i);
+    expect(dialog).toHaveTextContent(/compra ana/i);
+    expect(dialog).not.toHaveTextContent(/secreto/i);
+
+    // Luis elige versión remota (Compra Ana · 45,00) -> conflicto desaparece y el historial se actualiza
+    await user.click(screen.getByRole('button', { name: /elegir versión remota/i }));
+    expect(await screen.findByText('Compra Ana')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /cerrar/i }));
+    expect(
+      screen.queryByRole('button', { name: /revisar conflictos/i }),
+    ).not.toBeInTheDocument();
   }, 15_000);
 });

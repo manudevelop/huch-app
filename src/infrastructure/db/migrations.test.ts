@@ -37,6 +37,10 @@ describe('SQLite local y migraciones versionadas', () => {
     expect(tableNames).toContain('budgets');
     expect(tableNames).toContain('budget_accounts');
     expect(tableNames).toContain('budget_categories');
+    expect(tableNames).toContain('sync_state');
+    expect(tableNames).toContain('sync_entity_watermarks');
+    expect(tableNames).toContain('sync_applied_deltas');
+    expect(tableNames).toContain('sync_conflicts');
 
     const applied = await db.query<{ version: number; name: string }>(
       'SELECT version, name FROM schema_migrations ORDER BY version',
@@ -48,6 +52,7 @@ describe('SQLite local y migraciones versionadas', () => {
       { version: 4, name: '004_receipts' },
       { version: 5, name: '005_scheduled_transactions' },
       { version: 6, name: '006_budgets' },
+      { version: 7, name: '007_sync_metadata' },
     ]);
   });
 
@@ -73,10 +78,10 @@ describe('SQLite local y migraciones versionadas', () => {
     const applied = await db.query<{ version: number }>(
       'SELECT version FROM schema_migrations',
     );
-    expect(applied).toHaveLength(6);
+    expect(applied).toHaveLength(7);
   });
 
-  it('aplica solo la migración 006 sobre una BD que ya tenía aplicadas 001..005', async () => {
+  it('aplica solo la migración 007 sobre una BD que ya tenía aplicadas 001..006', async () => {
     db = await createInMemorySqliteExecutor();
     await runMigrations(db, [
       MIGRATIONS[0],
@@ -84,6 +89,7 @@ describe('SQLite local y migraciones versionadas', () => {
       MIGRATIONS[2],
       MIGRATIONS[3],
       MIGRATIONS[4],
+      MIGRATIONS[5],
     ]);
 
     await runMigrations(db);
@@ -91,7 +97,59 @@ describe('SQLite local y migraciones versionadas', () => {
     const applied = await db.query<{ version: number }>(
       'SELECT version FROM schema_migrations ORDER BY version',
     );
-    expect(applied.map((r) => r.version)).toEqual([1, 2, 3, 4, 5, 6]);
+    expect(applied.map((r) => r.version)).toEqual([1, 2, 3, 4, 5, 6, 7]);
+  });
+
+  it('hace cumplir los CHECK de sync_state y sync_conflicts (singleton, visibilidad y resolución)', async () => {
+    db = await createInMemorySqliteExecutor();
+    await runMigrations(db);
+
+    await db.exec(
+      `INSERT INTO household (
+        id, name, currency, kdf_salt, kdf_iterations,
+        key_check_ciphertext, key_check_iv, revision, created_at, updated_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      ['hh-1', 'Casa', 'EUR', 'salt', 1000, 'cipher', 'iv', 1, '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z'],
+    );
+    await db.exec(
+      `INSERT INTO users (
+        id, household_id, name, pin_hash, pin_salt, pin_iterations,
+        is_active, revision, created_at, updated_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      ['u-1', 'hh-1', 'Ana', 'hash', 'salt', 1000, 1, 1, '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z'],
+    );
+
+    // sync_state id != 1 -> falla CHECK singleton
+    await expect(
+      db.exec(
+        'INSERT INTO sync_state (id, device_id, local_seq, deltas_since_snapshot) VALUES (?, ?, ?, ?)',
+        [2, 'dev-1', 0, 0],
+      ),
+    ).rejects.toThrow();
+
+    // sync_conflicts personal sin owner_user_id -> falla CHECK
+    await expect(
+      db.exec(
+        `INSERT INTO sync_conflicts (
+          id, household_id, entity_type, entity_id, reason,
+          local_payload_json, remote_payload_json, remote_revision,
+          visibility, owner_user_id, status, resolved_choice, created_at, resolved_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        ['c-bad1', 'hh-1', 'transaction', 'tx-1', 'concurrent_edit', '{}', '{}', 2, 'personal', null, 'open', null, '2026-12-27T00:00:00Z', null],
+      ),
+    ).rejects.toThrow();
+
+    // sync_conflicts resolved sin resolved_choice -> falla CHECK
+    await expect(
+      db.exec(
+        `INSERT INTO sync_conflicts (
+          id, household_id, entity_type, entity_id, reason,
+          local_payload_json, remote_payload_json, remote_revision,
+          visibility, owner_user_id, status, resolved_choice, created_at, resolved_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        ['c-bad2', 'hh-1', 'transaction', 'tx-1', 'concurrent_edit', '{}', '{}', 2, 'shared', null, 'resolved', null, '2026-12-27T00:00:00Z', '2026-12-27T00:00:00Z'],
+      ),
+    ).rejects.toThrow();
   });
 
   it('hace cumplir los CHECK y claves compuestas de budgets, budget_accounts y budget_categories', async () => {
