@@ -28,7 +28,7 @@
 ## 6. Verificación integral y entrega por Pull Request
 
 - [x] 6.1 Ejecutar `npm run typecheck`, `npm test` y `npm run build` asegurando cero errores y compilación PWA limpia con todos los tests verdes.
-- [ ] 6.2 Hacer commit de los cambios en `feature/receipt-attachments`, subir la rama a `origin`, abrir la Pull Request hacia `develop` con `Closes #<issue>` y verificar con `gh pr checks` que GitHub Actions CI pase en verde.
+- [x] 6.2 Hacer commit de los cambios en `feature/receipt-attachments`, subir la rama a `origin`, abrir la Pull Request hacia `develop` con `Closes #<issue>` y verificar con `gh pr checks` que GitHub Actions CI pase en verde.
 
 ## Workflow follow-up
 
