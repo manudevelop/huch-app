@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import type { Category } from './categoryRepository';
@@ -52,7 +52,7 @@ const categories: Category[] = [
 ];
 
 describe('CategoriesPanel', () => {
-  it('muestra árbol de 2 niveles separado por gastos e ingresos y permite añadir padre, hija, renombrar y archivar/restaurar', async () => {
+  it('oculta el alta principal inicialmente, crea categoría padre en modal y mantiene subcategoría/renombrado/archivado inline', async () => {
     const user = userEvent.setup();
     const onCreateCategory = vi.fn().mockResolvedValue(undefined);
     const onRenameCategory = vi.fn().mockResolvedValue(undefined);
@@ -69,22 +69,48 @@ describe('CategoriesPanel', () => {
       />,
     );
 
+    // Formulario de nueva categoría principal oculto inicialmente
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(screen.queryByLabelText(/nueva categoría principal/i)).not.toBeInTheDocument();
+
     expect(screen.getByText('Casa')).toBeInTheDocument();
     expect(screen.getByText('Electricidad')).toBeInTheDocument();
     expect(screen.getByText('Ingresos')).toBeInTheDocument();
     expect(screen.queryByText('Teléfono fijo')).not.toBeInTheDocument();
 
-    // Crear nueva categoría padre
-    await user.type(screen.getByLabelText(/nueva categoría principal/i), 'Mascotas');
-    await user.selectOptions(screen.getByLabelText(/tipo de categoría/i), 'expense');
-    await user.click(screen.getByRole('button', { name: /añadir categoría/i }));
+    // Abrir modal con botón contextual y probar error de validación dentro de la modal
+    await user.click(screen.getByRole('button', { name: /\+ nueva categoría/i }));
+    const dialog = screen.getByRole('dialog', { name: 'Nueva categoría principal' });
+    expect(
+      screen.queryByRole('button', { name: /acceso rápido: nueva categoría/i }),
+    ).not.toBeInTheDocument();
+
+    await user.click(within(dialog).getByRole('button', { name: /añadir categoría/i }));
+    expect(within(dialog).getByRole('alert')).toBeInTheDocument();
+    expect(onCreateCategory).not.toHaveBeenCalled();
+
+    // Crear nueva categoría padre -> cierra modal y muestra feedback
+    await user.type(within(dialog).getByLabelText(/nueva categoría principal/i), 'Mascotas');
+    await user.selectOptions(within(dialog).getByLabelText(/tipo de categoría/i), 'expense');
+    await user.click(within(dialog).getByRole('button', { name: /añadir categoría/i }));
     expect(onCreateCategory).toHaveBeenCalledWith({
       name: 'Mascotas',
       kind: 'expense',
       parentId: null,
     });
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(screen.getByText(/categoría creada/i)).toBeInTheDocument();
 
-    // Crear subcategoría bajo Casa
+    // Reabrir con FAB móvil -> limpio y cerrar con Cancelar
+    await user.click(
+      screen.getByRole('button', { name: /acceso rápido: nueva categoría/i }),
+    );
+    const reopened = screen.getByRole('dialog', { name: 'Nueva categoría principal' });
+    expect(within(reopened).getByLabelText(/nueva categoría principal/i)).toHaveValue('');
+    await user.click(within(reopened).getByRole('button', { name: /cancelar/i }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+
+    // Crear subcategoría bajo Casa (sigue inline)
     await user.click(screen.getByRole('button', { name: /añadir subcategoría a casa/i }));
     await user.type(screen.getByLabelText(/nueva subcategoría para casa/i), 'Telecomunicaciones');
     await user.click(screen.getByRole('button', { name: /guardar subcategoría/i }));

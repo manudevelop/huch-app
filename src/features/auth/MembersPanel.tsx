@@ -1,5 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { isValidPinFormat } from '../../infrastructure/crypto/pinHash';
+import { MobileFab } from '../../shared/ui/MobileFab';
+import { Modal } from '../../shared/ui/Modal';
 import type { Member } from './memberRepository';
 
 export interface MembersPanelProps {
@@ -35,23 +37,36 @@ export function MembersPanel({
   const [nextPinInput, setNextPinInput] = useState('');
   const [renameInput, setRenameInput] = useState('');
 
+  const [isCreateOpen, setIsCreateOpen] = useState(false);
+  const [createError, setCreateError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
   const canDeactivate = members.length > 1;
 
+  function openCreateModal() {
+    setCreateError(null);
+    setFeedback(null);
+    setIsCreateOpen(true);
+  }
+
+  function closeCreateModal() {
+    setCreateError(null);
+    setIsCreateOpen(false);
+  }
+
   async function handleAddMember(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    setError(null);
+    setCreateError(null);
     setFeedback(null);
 
     if (!newName.trim()) {
-      setError('El nombre del miembro es obligatorio.');
+      setCreateError('El nombre del miembro es obligatorio.');
       return;
     }
     if (!isValidPinFormat(newPin)) {
-      setError('El PIN debe tener entre 4 y 6 dígitos numéricos.');
+      setCreateError('El PIN debe tener entre 4 y 6 dígitos numéricos.');
       return;
     }
 
@@ -60,9 +75,13 @@ export function MembersPanel({
       await onAddMember(newName.trim(), newPin);
       setNewName('');
       setNewPin('');
+      setCreateError(null);
+      setIsCreateOpen(false);
       setFeedback('Miembro añadido correctamente.');
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'No se pudo añadir el miembro.');
+      setCreateError(
+        err instanceof Error ? err.message : 'No se pudo añadir el miembro.',
+      );
     } finally {
       setBusy(false);
     }
@@ -164,22 +183,31 @@ export function MembersPanel({
         <h2 className="text-base font-semibold text-slate-900">
           Miembros del hogar
         </h2>
-        <button
-          type="button"
-          onClick={() => {
-            setAction(
-              action.kind === 'change-own-pin'
-                ? { kind: 'none' }
-                : { kind: 'change-own-pin' },
-            );
-            setCurrentPinInput('');
-            setNextPinInput('');
-            setError(null);
-          }}
-          className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
-        >
-          Cambiar mi PIN
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => {
+              setAction(
+                action.kind === 'change-own-pin'
+                  ? { kind: 'none' }
+                  : { kind: 'change-own-pin' },
+              );
+              setCurrentPinInput('');
+              setNextPinInput('');
+              setError(null);
+            }}
+            className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+          >
+            Cambiar mi PIN
+          </button>
+          <button
+            type="button"
+            onClick={openCreateModal}
+            className="rounded-xl bg-teal-700 px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-teal-800 sm:text-sm"
+          >
+            + Añadir conviviente
+          </button>
+        </div>
       </div>
 
       {error && (
@@ -378,16 +406,23 @@ export function MembersPanel({
         })}
       </ul>
 
-      <form
-        onSubmit={handleAddMember}
-        className="mt-5 border-t border-slate-100 pt-4"
-        noValidate
+      <Modal
+        isOpen={isCreateOpen}
+        title="Añadir conviviente"
+        onClose={closeCreateModal}
+        disableClose={busy}
       >
-        <h3 className="text-sm font-semibold text-slate-800">
-          Añadir conviviente
-        </h3>
-        <div className="mt-3 grid gap-3 sm:grid-cols-3">
-          <div className="sm:col-span-1">
+        {createError && (
+          <div
+            role="alert"
+            className="mb-4 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-800"
+          >
+            {createError}
+          </div>
+        )}
+
+        <form onSubmit={handleAddMember} className="grid gap-3 sm:grid-cols-2" noValidate>
+          <div>
             <label
               htmlFor="add-member-name"
               className="block text-xs font-medium text-slate-700"
@@ -421,17 +456,32 @@ export function MembersPanel({
               className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm tracking-widest"
             />
           </div>
-          <div className="flex items-end">
+          <div className="flex flex-wrap justify-end gap-2 border-t border-slate-100 pt-3 sm:col-span-2">
+            <button
+              type="button"
+              disabled={busy}
+              onClick={closeCreateModal}
+              className="rounded-xl border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-60"
+            >
+              Cancelar
+            </button>
             <button
               type="submit"
               disabled={busy}
-              className="w-full rounded-xl bg-teal-700 px-4 py-2 text-sm font-semibold text-white transition hover:bg-teal-800 disabled:opacity-60"
+              className="rounded-xl bg-teal-700 px-4 py-2 text-sm font-semibold text-white transition hover:bg-teal-800 disabled:opacity-60"
             >
               Añadir miembro
             </button>
           </div>
-        </div>
-      </form>
+        </form>
+      </Modal>
+
+      {!isCreateOpen && (
+        <MobileFab
+          label="Acceso rápido: Añadir conviviente"
+          onClick={openCreateModal}
+        />
+      )}
     </section>
   );
 }

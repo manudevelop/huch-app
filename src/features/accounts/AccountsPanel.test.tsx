@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import type { Account } from './accountRepository';
@@ -40,7 +40,7 @@ const archivedAccount: Account = {
 };
 
 describe('AccountsPanel', () => {
-  it('agrupa cuentas compartidas y personales, crea nuevas cuentas y permite editar/archivar', async () => {
+  it('oculta el alta inicialmente, agrupa cuentas, crea nuevas en modal con validación y permite editar/archivar', async () => {
     const user = userEvent.setup();
     const onCreateAccount = vi.fn().mockResolvedValue(undefined);
     const onUpdateAccount = vi.fn().mockResolvedValue(undefined);
@@ -59,20 +59,35 @@ describe('AccountsPanel', () => {
       />,
     );
 
+    // El formulario de creación no está montado inicialmente
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(screen.queryByLabelText(/nombre de la cuenta/i)).not.toBeInTheDocument();
+
     expect(screen.getByText('Cuenta Casa')).toBeInTheDocument();
     expect(screen.getByText(/1\.?750,50/)).toBeInTheDocument();
     expect(screen.getByText('Mi Ahorro')).toBeInTheDocument();
     // Archivadas ocultas por defecto
     expect(screen.queryByText('Cuenta Antigua')).not.toBeInTheDocument();
 
-    // Crear nueva cuenta personal con saldo decimal
-    await user.type(screen.getByLabelText(/nombre de la cuenta/i), 'Cartera Efectivo');
-    await user.selectOptions(screen.getByLabelText(/tipo de cuenta/i), 'cash');
-    await user.selectOptions(screen.getByLabelText(/visibilidad/i), 'personal');
-    const balanceInput = screen.getByLabelText(/saldo inicial/i);
+    // Abrir modal desde el botón contextual y validar error dentro de la modal
+    await user.click(screen.getByRole('button', { name: /\+ nueva cuenta/i }));
+    const dialog = screen.getByRole('dialog', { name: 'Nueva cuenta' });
+    expect(
+      screen.queryByRole('button', { name: /acceso rápido: nueva cuenta/i }),
+    ).not.toBeInTheDocument();
+
+    await user.click(within(dialog).getByRole('button', { name: /crear cuenta/i }));
+    expect(within(dialog).getByRole('alert')).toBeInTheDocument();
+    expect(onCreateAccount).not.toHaveBeenCalled();
+
+    // Crear nueva cuenta personal con saldo decimal -> cierra modal automáticamente
+    await user.type(within(dialog).getByLabelText(/nombre de la cuenta/i), 'Cartera Efectivo');
+    await user.selectOptions(within(dialog).getByLabelText(/tipo de cuenta/i), 'cash');
+    await user.selectOptions(within(dialog).getByLabelText(/visibilidad/i), 'personal');
+    const balanceInput = within(dialog).getByLabelText(/saldo inicial/i);
     await user.clear(balanceInput);
     await user.type(balanceInput, '120,50');
-    await user.click(screen.getByRole('button', { name: /crear cuenta/i }));
+    await user.click(within(dialog).getByRole('button', { name: /crear cuenta/i }));
 
     expect(onCreateAccount).toHaveBeenCalledWith({
       name: 'Cartera Efectivo',
@@ -80,8 +95,19 @@ describe('AccountsPanel', () => {
       visibility: 'personal',
       initialBalanceCents: 12_050,
     });
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(screen.getByText(/cuenta creada correctamente/i)).toBeInTheDocument();
 
-    // Editar cuenta existente
+    // Reabrir desde el FAB móvil -> formulario limpio
+    await user.click(
+      screen.getByRole('button', { name: /acceso rápido: nueva cuenta/i }),
+    );
+    const reopened = screen.getByRole('dialog', { name: 'Nueva cuenta' });
+    expect(within(reopened).getByLabelText(/nombre de la cuenta/i)).toHaveValue('');
+    await user.click(within(reopened).getByRole('button', { name: /cancelar/i }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+
+    // Editar cuenta existente (sigue inline)
     await user.click(screen.getByRole('button', { name: /editar cuenta casa/i }));
     const editName = screen.getByLabelText(/editar nombre de cuenta casa/i);
     await user.clear(editName);

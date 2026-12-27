@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import type { Account } from '../accounts/accountRepository';
@@ -119,7 +119,7 @@ const budgets: BudgetProgress[] = [
 ];
 
 describe('BudgetsPanel', () => {
-  it('muestra tarjetas con estado/visibilidad, permite cambiar fecha, crear presupuesto multicuentas/multicategorías (custom) y editar/eliminar', async () => {
+  it('oculta el alta inicialmente, muestra tarjetas con estado/visibilidad, crea presupuesto en modal y permite editar/eliminar', async () => {
     const user = userEvent.setup();
     const onReferenceDateChange = vi.fn();
     const onCreateBudget = vi.fn().mockResolvedValue(undefined);
@@ -140,6 +140,10 @@ describe('BudgetsPanel', () => {
       />,
     );
 
+    // El formulario de nuevo presupuesto NO está montado inicialmente
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(screen.queryByLabelText(/nombre del presupuesto/i)).not.toBeInTheDocument();
+
     // Tarjetas de seguimiento con estados warning y exceeded + insignias de visibilidad
     expect(screen.getByText('Gastos Casa')).toBeInTheDocument();
     expect(screen.getByText(/cerca del límite/i)).toBeInTheDocument();
@@ -148,24 +152,45 @@ describe('BudgetsPanel', () => {
     expect(screen.getByText(/^compartido$/i)).toBeInTheDocument();
     expect(screen.getByText(/^personal$/i)).toBeInTheDocument();
 
-    // No ofrece categorías de ingreso en la selección de presupuesto
-    expect(screen.queryByRole('checkbox', { name: /ingresos/i })).not.toBeInTheDocument();
+    // Abrir modal con el botón contextual
+    await user.click(screen.getByRole('button', { name: /\+ nuevo presupuesto/i }));
+    const dialog = screen.getByRole('dialog', { name: 'Nuevo presupuesto' });
+    expect(
+      screen.queryByRole('button', { name: /acceso rápido: nuevo presupuesto/i }),
+    ).not.toBeInTheDocument();
 
-    // Crear presupuesto personalizado seleccionando 2 cuentas y categoría padre Casa
-    await user.type(screen.getByLabelText(/nombre del presupuesto/i), 'Vacaciones');
-    await user.type(screen.getByLabelText(/límite de gasto/i), '800');
-    await user.selectOptions(screen.getByLabelText(/periodo del presupuesto/i), 'custom');
-    const startInput = screen.getByLabelText(/fecha de inicio/i);
+    // No ofrece categorías de ingreso en la selección de presupuesto
+    expect(
+      within(dialog).queryByRole('checkbox', { name: /ingresos/i }),
+    ).not.toBeInTheDocument();
+
+    // Error de validación dentro de la modal conserva lo escrito
+    await user.type(within(dialog).getByLabelText(/nombre del presupuesto/i), 'Vacaciones');
+    await user.click(within(dialog).getByRole('button', { name: /crear presupuesto/i }));
+    expect(within(dialog).getByRole('alert')).toBeInTheDocument();
+    expect(within(dialog).getByLabelText(/nombre del presupuesto/i)).toHaveValue(
+      'Vacaciones',
+    );
+
+    // Completar presupuesto personalizado seleccionando 2 cuentas y categoría padre Casa
+    await user.type(within(dialog).getByLabelText(/límite de gasto/i), '800');
+    await user.selectOptions(
+      within(dialog).getByLabelText(/periodo del presupuesto/i),
+      'custom',
+    );
+    const startInput = within(dialog).getByLabelText(/fecha de inicio/i);
     await user.clear(startInput);
     await user.type(startInput, '2027-07-01');
-    const endInput = screen.getByLabelText(/fecha de fin/i);
+    const endInput = within(dialog).getByLabelText(/fecha de fin/i);
     await user.clear(endInput);
     await user.type(endInput, '2027-08-31');
 
-    await user.click(screen.getByRole('checkbox', { name: /cuenta casa/i }));
-    await user.click(screen.getByRole('checkbox', { name: /mi ahorro/i }));
-    await user.click(screen.getByRole('checkbox', { name: /^casa \(incluye subcategorías\)$/i }));
-    await user.click(screen.getByRole('button', { name: /crear presupuesto/i }));
+    await user.click(within(dialog).getByRole('checkbox', { name: /cuenta casa/i }));
+    await user.click(within(dialog).getByRole('checkbox', { name: /mi ahorro/i }));
+    await user.click(
+      within(dialog).getByRole('checkbox', { name: /^casa \(incluye subcategorías\)$/i }),
+    );
+    await user.click(within(dialog).getByRole('button', { name: /crear presupuesto/i }));
 
     expect(onCreateBudget).toHaveBeenCalledWith({
       name: 'Vacaciones',
@@ -176,6 +201,17 @@ describe('BudgetsPanel', () => {
       accountIds: ['acc-shared', 'acc-personal'],
       categoryIds: ['cat-casa'],
     });
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(screen.getByText(/presupuesto creado/i)).toBeInTheDocument();
+
+    // Reabrir desde el FAB móvil -> formulario limpio
+    await user.click(
+      screen.getByRole('button', { name: /acceso rápido: nuevo presupuesto/i }),
+    );
+    const reopened = screen.getByRole('dialog', { name: 'Nuevo presupuesto' });
+    expect(within(reopened).getByLabelText(/nombre del presupuesto/i)).toHaveValue('');
+    await user.click(within(reopened).getByRole('button', { name: /cancelar/i }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
 
     // Editar y eliminar presupuesto existente
     await user.click(screen.getByRole('button', { name: /editar presupuesto gastos casa/i }));
@@ -192,5 +228,29 @@ describe('BudgetsPanel', () => {
 
     await user.click(screen.getByRole('button', { name: /eliminar presupuesto gastos casa/i }));
     expect(onDeleteBudget).toHaveBeenCalledWith('b-1');
+  });
+
+  it('deshabilita el botón y oculta el FAB cuando no hay cuentas activas', () => {
+    render(
+      <BudgetsPanel
+        currency="EUR"
+        accounts={[]}
+        categories={categories}
+        budgets={[]}
+        referenceDate="2027-02-17"
+        onReferenceDateChange={vi.fn()}
+        onCreateBudget={vi.fn()}
+        onUpdateBudget={vi.fn()}
+        onDeleteBudget={vi.fn()}
+      />,
+    );
+
+    expect(
+      screen.getByRole('button', { name: /\+ nuevo presupuesto/i }),
+    ).toBeDisabled();
+    expect(
+      screen.queryByRole('button', { name: /acceso rápido: nuevo presupuesto/i }),
+    ).not.toBeInTheDocument();
+    expect(screen.getByText(/crea primero al menos una cuenta activa/i)).toBeInTheDocument();
   });
 });

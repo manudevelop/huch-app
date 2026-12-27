@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import type { Household } from '../household/householdRepository';
@@ -56,7 +56,7 @@ describe('HouseholdSettingsCard y MembersPanel', () => {
     expect(onRenameHousehold).toHaveBeenCalledWith('Hogar Principal');
   });
 
-  it('permite añadir miembro, renombrar, cambiar PIN propio, restablecer PIN ajeno y desactivar', async () => {
+  it('oculta el alta de conviviente inicialmente, permite añadir miembro en modal y gestionar PIN/renombrado/desactivación inline', async () => {
     const user = userEvent.setup();
     const onAddMember = vi.fn().mockResolvedValue(undefined);
     const onRenameMember = vi.fn().mockResolvedValue(undefined);
@@ -76,11 +76,41 @@ describe('HouseholdSettingsCard y MembersPanel', () => {
       />,
     );
 
-    // Alta de nuevo miembro
-    await user.type(screen.getByLabelText(/nombre del nuevo miembro/i), 'Sofía');
-    await user.type(screen.getByLabelText(/pin inicial/i), '7788');
-    await user.click(screen.getByRole('button', { name: /añadir miembro/i }));
+    // Formulario de añadir conviviente oculto inicialmente
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(screen.queryByLabelText(/nombre del nuevo miembro/i)).not.toBeInTheDocument();
+
+    // Abrir modal con botón contextual y probar error de PIN inválido dentro de la modal
+    await user.click(screen.getByRole('button', { name: /\+ añadir conviviente/i }));
+    const dialog = screen.getByRole('dialog', { name: 'Añadir conviviente' });
+    expect(
+      screen.queryByRole('button', { name: /acceso rápido: añadir conviviente/i }),
+    ).not.toBeInTheDocument();
+
+    await user.type(within(dialog).getByLabelText(/nombre del nuevo miembro/i), 'Sofía');
+    await user.type(within(dialog).getByLabelText(/pin inicial/i), '12');
+    await user.click(within(dialog).getByRole('button', { name: /añadir miembro/i }));
+    expect(within(dialog).getByRole('alert')).toBeInTheDocument();
+    expect(within(dialog).getByLabelText(/nombre del nuevo miembro/i)).toHaveValue('Sofía');
+    expect(onAddMember).not.toHaveBeenCalled();
+
+    // Corregir PIN y guardar -> cierra modal y muestra feedback
+    const pinInput = within(dialog).getByLabelText(/pin inicial/i);
+    await user.clear(pinInput);
+    await user.type(pinInput, '7788');
+    await user.click(within(dialog).getByRole('button', { name: /añadir miembro/i }));
     expect(onAddMember).toHaveBeenCalledWith('Sofía', '7788');
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(screen.getByText(/miembro añadido correctamente/i)).toBeInTheDocument();
+
+    // Reabrir desde el FAB móvil -> limpio y cerrar con Cancelar
+    await user.click(
+      screen.getByRole('button', { name: /acceso rápido: añadir conviviente/i }),
+    );
+    const reopened = screen.getByRole('dialog', { name: 'Añadir conviviente' });
+    expect(within(reopened).getByLabelText(/nombre del nuevo miembro/i)).toHaveValue('');
+    await user.click(within(reopened).getByRole('button', { name: /cancelar/i }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
 
     // Cambiar PIN propio (de Ana)
     await user.click(screen.getByRole('button', { name: /cambiar mi pin/i }));

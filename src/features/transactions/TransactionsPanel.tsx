@@ -4,6 +4,8 @@ import {
   formatCentsForInput,
   parseAmountToCents,
 } from '../../shared/money/money';
+import { MobileFab } from '../../shared/ui/MobileFab';
+import { Modal } from '../../shared/ui/Modal';
 import type { Account } from '../accounts/accountRepository';
 import type { Category } from '../categories/categoryRepository';
 import { buildCategoryTree } from '../categories/categoryService';
@@ -119,9 +121,22 @@ export function TransactionsPanel({
   const [editDate, setEditDate] = useState('');
   const [editDescription, setEditDescription] = useState('');
 
+  const [isCreateOpen, setIsCreateOpen] = useState(false);
+  const [createError, setCreateError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+
+  function openCreateModal() {
+    setCreateError(null);
+    setFeedback(null);
+    setIsCreateOpen(true);
+  }
+
+  function closeCreateModal() {
+    setCreateError(null);
+    setIsCreateOpen(false);
+  }
 
   const effectiveAccountId =
     activeAccounts.some((a) => a.id === accountId)
@@ -160,11 +175,11 @@ export function TransactionsPanel({
 
   async function handleCreate(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    setError(null);
+    setCreateError(null);
     setFeedback(null);
 
     if (!effectiveAccountId) {
-      setError('Crea primero al menos una cuenta activa para registrar movimientos.');
+      setCreateError('Crea primero al menos una cuenta activa para registrar movimientos.');
       return;
     }
 
@@ -172,18 +187,18 @@ export function TransactionsPanel({
     try {
       amountCents = parseAmountToCents(amountInput);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Importe inválido.');
+      setCreateError(err instanceof Error ? err.message : 'Importe inválido.');
       return;
     }
 
     if (amountCents <= 0) {
-      setError('El importe del movimiento debe ser mayor que cero.');
+      setCreateError('El importe del movimiento debe ser mayor que cero.');
       return;
     }
 
     if (type === 'transfer') {
       if (!effectiveCounterpartId || effectiveCounterpartId === effectiveAccountId) {
-        setError('Necesitas al menos dos cuentas distintas para hacer una transferencia.');
+        setCreateError('Necesitas al menos dos cuentas distintas para hacer una transferencia.');
         return;
       }
     }
@@ -203,9 +218,13 @@ export function TransactionsPanel({
       setAmountInput('');
       setDescription('');
       setReceiptFile(null);
+      setCreateError(null);
+      setIsCreateOpen(false);
       setFeedback('Movimiento registrado.');
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'No se pudo registrar el movimiento.');
+      setCreateError(
+        err instanceof Error ? err.message : 'No se pudo registrar el movimiento.',
+      );
     } finally {
       setBusy(false);
     }
@@ -417,229 +436,42 @@ export function TransactionsPanel({
         </div>
       )}
 
-      <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-        <h2 className="text-base font-semibold text-slate-900">
-          Nuevo movimiento
-        </h2>
+      {error && (
+        <div
+          role="alert"
+          className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800"
+        >
+          {error}
+        </div>
+      )}
+      {feedback && (
+        <p className="text-sm font-medium text-emerald-700">{feedback}</p>
+      )}
 
-        {error && (
-          <div
-            role="alert"
-            className="mt-3 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-800"
-          >
-            {error}
-          </div>
-        )}
-        {feedback && <p className="mt-3 text-sm text-emerald-700">{feedback}</p>}
-
-        {activeAccounts.length === 0 ? (
-          <p className="mt-3 text-sm text-slate-600">
-            Crea primero al menos una cuenta en la pestaña <strong>Cuentas</strong>{' '}
-            para empezar a registrar gastos e ingresos.
-          </p>
-        ) : (
-          <form onSubmit={handleCreate} className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3" noValidate>
-            <div>
-              <label
-                htmlFor="tx-type"
-                className="block text-xs font-medium text-slate-700"
-              >
-                Tipo de movimiento
-              </label>
-              <select
-                id="tx-type"
-                value={type}
-                onChange={(e) => {
-                  const nextType = e.target.value as TransactionType;
-                  setType(nextType);
-                  setCategoryId('');
-                }}
-                className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm"
-              >
-                <option value="expense">Gasto</option>
-                <option value="income">Ingreso</option>
-                <option value="transfer">Transferencia</option>
-              </select>
-            </div>
-
-            <div>
-              <label
-                htmlFor="tx-amount"
-                className="block text-xs font-medium text-slate-700"
-              >
-                Importe ({currency})
-              </label>
-              <input
-                id="tx-amount"
-                type="text"
-                inputMode="decimal"
-                value={amountInput}
-                onChange={(e) => setAmountInput(e.target.value)}
-                placeholder="0,00"
-                className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
-              />
-            </div>
-
-            <div>
-              <label
-                htmlFor="tx-date"
-                className="block text-xs font-medium text-slate-700"
-              >
-                Fecha
-              </label>
-              <input
-                id="tx-date"
-                type="date"
-                value={transactionDate}
-                onChange={(e) => setTransactionDate(e.target.value)}
-                className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
-              />
-            </div>
-
-            <div>
-              <label
-                htmlFor="tx-account"
-                className="block text-xs font-medium text-slate-700"
-              >
-                {type === 'transfer' ? 'Cuenta origen' : 'Cuenta'}
-              </label>
-              <select
-                id="tx-account"
-                value={effectiveAccountId}
-                onChange={(e) => setAccountId(e.target.value)}
-                className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm"
-              >
-                {activeAccounts.map((acc) => (
-                  <option key={acc.id} value={acc.id}>
-                    {acc.name}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            {type === 'transfer' ? (
-              <div>
-                <label
-                  htmlFor="tx-counterpart"
-                  className="block text-xs font-medium text-slate-700"
-                >
-                  Cuenta destino
-                </label>
-                <select
-                  id="tx-counterpart"
-                  value={effectiveCounterpartId}
-                  onChange={(e) => setCounterpartAccountId(e.target.value)}
-                  className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm"
-                >
-                  {activeAccounts
-                    .filter((acc) => acc.id !== effectiveAccountId)
-                    .map((acc) => (
-                      <option key={acc.id} value={acc.id}>
-                        {acc.name}
-                      </option>
-                    ))}
-                </select>
-              </div>
-            ) : (
-              <div>
-                <label
-                  htmlFor="tx-category"
-                  className="block text-xs font-medium text-slate-700"
-                >
-                  Categoría
-                </label>
-                <select
-                  id="tx-category"
-                  value={categoryId}
-                  onChange={(e) => setCategoryId(e.target.value)}
-                  className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm"
-                >
-                  <option value="">Sin categoría</option>
-                  {renderCategoryOptions(type)}
-                </select>
-              </div>
-            )}
-
-            <div>
-              <label
-                htmlFor="tx-description"
-                className="block text-xs font-medium text-slate-700"
-              >
-                Descripción
-              </label>
-              <input
-                id="tx-description"
-                type="text"
-                value={description}
-                onChange={(e) => setDescription(e.target.value)}
-                placeholder="Ej. Compra semanal"
-                className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
-              />
-            </div>
-
-            <div className="sm:col-span-2 lg:col-span-3">
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="text-xs font-medium text-slate-700">
-                  Ticket (opcional):
-                </span>
-                <label className="cursor-pointer rounded-lg border border-slate-300 bg-slate-50 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-100">
-                  Tomar foto
-                  <input
-                    id="tx-receipt-camera"
-                    type="file"
-                    accept="image/*"
-                    capture="environment"
-                    aria-label="Tomar foto del ticket"
-                    onChange={handleSelectNewReceipt}
-                    className="sr-only"
-                  />
-                </label>
-                <label className="cursor-pointer rounded-lg border border-slate-300 bg-slate-50 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-100">
-                  Elegir imagen
-                  <input
-                    id="tx-receipt-file"
-                    type="file"
-                    accept="image/*"
-                    aria-label="Elegir imagen del ticket"
-                    onChange={handleSelectNewReceipt}
-                    className="sr-only"
-                  />
-                </label>
-                {receiptFile && (
-                  <span className="inline-flex items-center gap-1.5 rounded-full bg-teal-50 px-2.5 py-1 text-xs text-teal-800">
-                    {receiptFile.name}
-                    <button
-                      type="button"
-                      onClick={() => setReceiptFile(null)}
-                      className="font-semibold text-teal-900 hover:underline"
-                    >
-                      Quitar
-                    </button>
-                  </span>
-                )}
-              </div>
-            </div>
-
-            <div className="sm:col-span-2 lg:col-span-3">
-              <button
-                type="submit"
-                disabled={busy}
-                className="w-full rounded-xl bg-teal-700 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-teal-800 disabled:opacity-60 sm:w-auto"
-              >
-                Registrar movimiento
-              </button>
-            </div>
-          </form>
-        )}
-      </div>
+      {activeAccounts.length === 0 && (
+        <div className="rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+          Crea primero al menos una cuenta en la pestaña <strong>Cuentas</strong>{' '}
+          para empezar a registrar gastos e ingresos.
+        </div>
+      )}
 
       <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h3 className="text-base font-semibold text-slate-900">Historial</h3>
-          <span className="text-xs font-medium text-slate-500">
-            {transactions.length}{' '}
-            {transactions.length === 1 ? 'movimiento' : 'movimientos'}
-          </span>
+          <div className="flex flex-wrap items-baseline gap-2">
+            <h2 className="text-base font-semibold text-slate-900">Historial</h2>
+            <span className="text-xs font-medium text-slate-500">
+              {transactions.length}{' '}
+              {transactions.length === 1 ? 'movimiento' : 'movimientos'}
+            </span>
+          </div>
+          <button
+            type="button"
+            disabled={activeAccounts.length === 0}
+            onClick={openCreateModal}
+            className="rounded-xl bg-teal-700 px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-teal-800 disabled:cursor-not-allowed disabled:opacity-50 sm:text-sm"
+          >
+            + Añadir movimiento
+          </button>
         </div>
 
         <div className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-5">
@@ -1014,6 +846,231 @@ export function TransactionsPanel({
           </ul>
         )}
       </div>
+
+      <Modal
+        isOpen={isCreateOpen}
+        title="Nuevo movimiento"
+        onClose={closeCreateModal}
+        disableClose={busy}
+        maxWidthClass="max-w-2xl"
+      >
+        {createError && (
+          <div
+            role="alert"
+            className="mb-4 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-800"
+          >
+            {createError}
+          </div>
+        )}
+
+        <form onSubmit={handleCreate} className="grid gap-3 sm:grid-cols-2" noValidate>
+          <div>
+            <label
+              htmlFor="tx-type"
+              className="block text-xs font-medium text-slate-700"
+            >
+              Tipo de movimiento
+            </label>
+            <select
+              id="tx-type"
+              value={type}
+              onChange={(e) => {
+                const nextType = e.target.value as TransactionType;
+                setType(nextType);
+                setCategoryId('');
+              }}
+              className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm"
+            >
+              <option value="expense">Gasto</option>
+              <option value="income">Ingreso</option>
+              <option value="transfer">Transferencia</option>
+            </select>
+          </div>
+
+          <div>
+            <label
+              htmlFor="tx-amount"
+              className="block text-xs font-medium text-slate-700"
+            >
+              Importe ({currency})
+            </label>
+            <input
+              id="tx-amount"
+              type="text"
+              inputMode="decimal"
+              value={amountInput}
+              onChange={(e) => setAmountInput(e.target.value)}
+              placeholder="0,00"
+              className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+            />
+          </div>
+
+          <div>
+            <label
+              htmlFor="tx-date"
+              className="block text-xs font-medium text-slate-700"
+            >
+              Fecha
+            </label>
+            <input
+              id="tx-date"
+              type="date"
+              value={transactionDate}
+              onChange={(e) => setTransactionDate(e.target.value)}
+              className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+            />
+          </div>
+
+          <div>
+            <label
+              htmlFor="tx-account"
+              className="block text-xs font-medium text-slate-700"
+            >
+              {type === 'transfer' ? 'Cuenta origen' : 'Cuenta'}
+            </label>
+            <select
+              id="tx-account"
+              value={effectiveAccountId}
+              onChange={(e) => setAccountId(e.target.value)}
+              className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm"
+            >
+              {activeAccounts.map((acc) => (
+                <option key={acc.id} value={acc.id}>
+                  {acc.name}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          {type === 'transfer' ? (
+            <div>
+              <label
+                htmlFor="tx-counterpart"
+                className="block text-xs font-medium text-slate-700"
+              >
+                Cuenta destino
+              </label>
+              <select
+                id="tx-counterpart"
+                value={effectiveCounterpartId}
+                onChange={(e) => setCounterpartAccountId(e.target.value)}
+                className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm"
+              >
+                {activeAccounts
+                  .filter((acc) => acc.id !== effectiveAccountId)
+                  .map((acc) => (
+                    <option key={acc.id} value={acc.id}>
+                      {acc.name}
+                    </option>
+                  ))}
+              </select>
+            </div>
+          ) : (
+            <div>
+              <label
+                htmlFor="tx-category"
+                className="block text-xs font-medium text-slate-700"
+              >
+                Categoría
+              </label>
+              <select
+                id="tx-category"
+                value={categoryId}
+                onChange={(e) => setCategoryId(e.target.value)}
+                className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm"
+              >
+                <option value="">Sin categoría</option>
+                {renderCategoryOptions(type)}
+              </select>
+            </div>
+          )}
+
+          <div>
+            <label
+              htmlFor="tx-description"
+              className="block text-xs font-medium text-slate-700"
+            >
+              Descripción
+            </label>
+            <input
+              id="tx-description"
+              type="text"
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+              placeholder="Ej. Compra semanal"
+              className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+            />
+          </div>
+
+          <div className="sm:col-span-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-xs font-medium text-slate-700">
+                Ticket (opcional):
+              </span>
+              <label className="cursor-pointer rounded-lg border border-slate-300 bg-slate-50 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-100">
+                Tomar foto
+                <input
+                  id="tx-receipt-camera"
+                  type="file"
+                  accept="image/*"
+                  capture="environment"
+                  aria-label="Tomar foto del ticket"
+                  onChange={handleSelectNewReceipt}
+                  className="sr-only"
+                />
+              </label>
+              <label className="cursor-pointer rounded-lg border border-slate-300 bg-slate-50 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-100">
+                Elegir imagen
+                <input
+                  id="tx-receipt-file"
+                  type="file"
+                  accept="image/*"
+                  aria-label="Elegir imagen del ticket"
+                  onChange={handleSelectNewReceipt}
+                  className="sr-only"
+                />
+              </label>
+              {receiptFile && (
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-teal-50 px-2.5 py-1 text-xs text-teal-800">
+                  {receiptFile.name}
+                  <button
+                    type="button"
+                    onClick={() => setReceiptFile(null)}
+                    className="font-semibold text-teal-900 hover:underline"
+                  >
+                    Quitar
+                  </button>
+                </span>
+              )}
+            </div>
+          </div>
+
+          <div className="flex flex-wrap justify-end gap-2 border-t border-slate-100 pt-3 sm:col-span-2">
+            <button
+              type="button"
+              disabled={busy}
+              onClick={closeCreateModal}
+              className="rounded-xl border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-60"
+            >
+              Cancelar
+            </button>
+            <button
+              type="submit"
+              disabled={busy}
+              className="rounded-xl bg-teal-700 px-4 py-2 text-sm font-semibold text-white transition hover:bg-teal-800 disabled:opacity-60"
+            >
+              Registrar movimiento
+            </button>
+          </div>
+        </form>
+      </Modal>
+
+      {!isCreateOpen && activeAccounts.length > 0 && (
+        <MobileFab
+          label="Acceso rápido: Añadir movimiento"
+          onClick={openCreateModal}
+        />
+      )}
 
       {viewingTransaction && viewingTransaction.receiptId && onLoadReceipt && (
         <ReceiptViewerModal

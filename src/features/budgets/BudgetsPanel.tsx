@@ -4,6 +4,8 @@ import {
   formatCentsForInput,
   parseAmountToCents,
 } from '../../shared/money/money';
+import { MobileFab } from '../../shared/ui/MobileFab';
+import { Modal } from '../../shared/ui/Modal';
 import type { Account } from '../accounts/accountRepository';
 import type { Category } from '../categories/categoryRepository';
 import { buildCategoryTree } from '../categories/categoryService';
@@ -118,20 +120,33 @@ export function BudgetsPanel({
   const [editAccountIds, setEditAccountIds] = useState<string[]>([]);
   const [editCategoryIds, setEditCategoryIds] = useState<string[]>([]);
 
+  const [isCreateOpen, setIsCreateOpen] = useState(false);
+  const [createError, setCreateError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
+  function openCreateModal() {
+    setCreateError(null);
+    setFeedback(null);
+    setIsCreateOpen(true);
+  }
+
+  function closeCreateModal() {
+    setCreateError(null);
+    setIsCreateOpen(false);
+  }
+
   async function handleCreate(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    setError(null);
+    setCreateError(null);
     setFeedback(null);
 
     let limitCents: number;
     try {
       limitCents = parseAmountToCents(limitInput);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Límite inválido.');
+      setCreateError(err instanceof Error ? err.message : 'Límite inválido.');
       return;
     }
 
@@ -151,9 +166,11 @@ export function BudgetsPanel({
       setEndDate('');
       setSelectedAccountIds([]);
       setSelectedCategoryIds([]);
+      setCreateError(null);
+      setIsCreateOpen(false);
       setFeedback('Presupuesto creado.');
     } catch (err) {
-      setError(
+      setCreateError(
         err instanceof Error ? err.message : 'No se pudo crear el presupuesto.',
       );
     } finally {
@@ -246,6 +263,13 @@ export function BudgetsPanel({
       )}
       {feedback && <p className="text-sm font-medium text-emerald-700">{feedback}</p>}
 
+      {activeAccounts.length === 0 && (
+        <div className="rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+          Crea primero al menos una cuenta activa en la pestaña{' '}
+          <strong>Cuentas</strong> para definir presupuestos.
+        </div>
+      )}
+
       {/* SEGUIMIENTO DE PRESUPUESTOS */}
       <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
         <div className="flex flex-wrap items-center justify-between gap-3">
@@ -258,7 +282,7 @@ export function BudgetsPanel({
               subcategorías sin doble cómputo.
             </p>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <label
               htmlFor="budget-ref-date"
               className="text-xs font-medium text-slate-600"
@@ -283,12 +307,20 @@ export function BudgetsPanel({
             >
               Hoy
             </button>
+            <button
+              type="button"
+              disabled={activeAccounts.length === 0}
+              onClick={openCreateModal}
+              className="rounded-xl bg-teal-700 px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-teal-800 disabled:cursor-not-allowed disabled:opacity-50 sm:text-sm"
+            >
+              + Nuevo presupuesto
+            </button>
           </div>
         </div>
 
         {budgets.length === 0 ? (
           <p className="mt-4 text-sm text-slate-500">
-            Aún no hay presupuestos visibles. Crea uno abajo para controlar tus gastos.
+            Aún no hay presupuestos visibles. Pulsa «+ Nuevo presupuesto» para controlar tus gastos.
           </p>
         ) : (
           <div className="mt-4 grid gap-4 md:grid-cols-2">
@@ -519,198 +551,220 @@ export function BudgetsPanel({
         )}
       </div>
 
-      {/* FORMULARIO DE NUEVO PRESUPUESTO */}
-      <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-        <h3 className="text-base font-semibold text-slate-900">
-          Nuevo presupuesto
-        </h3>
+      {/* MODAL DE NUEVO PRESUPUESTO */}
+      <Modal
+        isOpen={isCreateOpen}
+        title="Nuevo presupuesto"
+        onClose={closeCreateModal}
+        disableClose={busy}
+        maxWidthClass="max-w-2xl"
+      >
+        {createError && (
+          <div
+            role="alert"
+            className="mb-4 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-800"
+          >
+            {createError}
+          </div>
+        )}
 
-        {activeAccounts.length === 0 ? (
-          <p className="mt-3 text-sm text-slate-600">
-            Crea primero al menos una cuenta activa para definir presupuestos.
-          </p>
-        ) : (
-          <form onSubmit={handleCreate} className="mt-4 space-y-4" noValidate>
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-              <div>
-                <label
-                  htmlFor="budget-name"
-                  className="block text-xs font-medium text-slate-700"
-                >
-                  Nombre del presupuesto
-                </label>
-                <input
-                  id="budget-name"
-                  type="text"
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                  placeholder="Ej. Gastos Casa"
-                  className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
-                />
-              </div>
-
-              <div>
-                <label
-                  htmlFor="budget-limit"
-                  className="block text-xs font-medium text-slate-700"
-                >
-                  Límite de gasto ({currency})
-                </label>
-                <input
-                  id="budget-limit"
-                  type="text"
-                  inputMode="decimal"
-                  value={limitInput}
-                  onChange={(e) => setLimitInput(e.target.value)}
-                  placeholder="0,00"
-                  className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
-                />
-              </div>
-
-              <div>
-                <label
-                  htmlFor="budget-period"
-                  className="block text-xs font-medium text-slate-700"
-                >
-                  Periodo del presupuesto
-                </label>
-                <select
-                  id="budget-period"
-                  value={periodType}
-                  onChange={(e) =>
-                    setPeriodType(e.target.value as BudgetPeriodType)
-                  }
-                  className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm"
-                >
-                  <option value="weekly">Semanal</option>
-                  <option value="biweekly">Quincenal</option>
-                  <option value="monthly">Mensual</option>
-                  <option value="yearly">Anual</option>
-                  <option value="custom">Personalizado</option>
-                </select>
-              </div>
-
-              <div>
-                <label
-                  htmlFor="budget-start"
-                  className="block text-xs font-medium text-slate-700"
-                >
-                  Fecha de inicio
-                </label>
-                <input
-                  id="budget-start"
-                  type="date"
-                  value={startDate}
-                  onChange={(e) => setStartDate(e.target.value)}
-                  className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
-                />
-              </div>
-
-              {periodType === 'custom' && (
-                <div>
-                  <label
-                    htmlFor="budget-end"
-                    className="block text-xs font-medium text-slate-700"
-                  >
-                    Fecha de fin
-                  </label>
-                  <input
-                    id="budget-end"
-                    type="date"
-                    value={endDate}
-                    onChange={(e) => setEndDate(e.target.value)}
-                    className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
-                  />
-                </div>
-              )}
+        <form onSubmit={handleCreate} className="space-y-4" noValidate>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div>
+              <label
+                htmlFor="budget-name"
+                className="block text-xs font-medium text-slate-700"
+              >
+                Nombre del presupuesto
+              </label>
+              <input
+                id="budget-name"
+                type="text"
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                placeholder="Ej. Gastos Casa"
+                className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+              />
             </div>
 
-            <fieldset className="rounded-xl border border-slate-200 p-3">
-              <legend className="px-1 text-xs font-semibold text-slate-700">
-                Cuentas incluidas (si incluyes alguna personal será privado)
-              </legend>
-              <div className="mt-2 flex flex-wrap gap-3">
-                {activeAccounts.map((acc) => (
-                  <label
-                    key={acc.id}
-                    className="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs text-slate-800"
-                  >
+            <div>
+              <label
+                htmlFor="budget-limit"
+                className="block text-xs font-medium text-slate-700"
+              >
+                Límite de gasto ({currency})
+              </label>
+              <input
+                id="budget-limit"
+                type="text"
+                inputMode="decimal"
+                value={limitInput}
+                onChange={(e) => setLimitInput(e.target.value)}
+                placeholder="0,00"
+                className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+              />
+            </div>
+
+            <div>
+              <label
+                htmlFor="budget-period"
+                className="block text-xs font-medium text-slate-700"
+              >
+                Periodo del presupuesto
+              </label>
+              <select
+                id="budget-period"
+                value={periodType}
+                onChange={(e) =>
+                  setPeriodType(e.target.value as BudgetPeriodType)
+                }
+                className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm"
+              >
+                <option value="weekly">Semanal</option>
+                <option value="biweekly">Quincenal</option>
+                <option value="monthly">Mensual</option>
+                <option value="yearly">Anual</option>
+                <option value="custom">Personalizado</option>
+              </select>
+            </div>
+
+            <div>
+              <label
+                htmlFor="budget-start"
+                className="block text-xs font-medium text-slate-700"
+              >
+                Fecha de inicio
+              </label>
+              <input
+                id="budget-start"
+                type="date"
+                value={startDate}
+                onChange={(e) => setStartDate(e.target.value)}
+                className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+              />
+            </div>
+
+            {periodType === 'custom' && (
+              <div className="sm:col-span-2">
+                <label
+                  htmlFor="budget-end"
+                  className="block text-xs font-medium text-slate-700"
+                >
+                  Fecha de fin
+                </label>
+                <input
+                  id="budget-end"
+                  type="date"
+                  value={endDate}
+                  onChange={(e) => setEndDate(e.target.value)}
+                  className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+                />
+              </div>
+            )}
+          </div>
+
+          <fieldset className="rounded-xl border border-slate-200 p-3">
+            <legend className="px-1 text-xs font-semibold text-slate-700">
+              Cuentas incluidas (si incluyes alguna personal será privado)
+            </legend>
+            <div className="mt-2 flex flex-wrap gap-3">
+              {activeAccounts.map((acc) => (
+                <label
+                  key={acc.id}
+                  className="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs text-slate-800"
+                >
+                  <input
+                    type="checkbox"
+                    checked={selectedAccountIds.includes(acc.id)}
+                    onChange={() =>
+                      setSelectedAccountIds((prev) => toggleId(prev, acc.id))
+                    }
+                  />
+                  <span>
+                    {acc.name}{' '}
+                    <span className="text-slate-500">
+                      ({acc.visibility === 'shared' ? 'compartida' : 'personal'})
+                    </span>
+                  </span>
+                </label>
+              ))}
+            </div>
+          </fieldset>
+
+          <fieldset className="rounded-xl border border-slate-200 p-3">
+            <legend className="px-1 text-xs font-semibold text-slate-700">
+              Categorías de gasto incluidas
+            </legend>
+            <div className="mt-2 grid gap-3 sm:grid-cols-2">
+              {expenseCategoryTree.map((parent) => (
+                <div
+                  key={parent.id}
+                  className="rounded-lg border border-slate-100 bg-slate-50/70 p-2.5"
+                >
+                  <label className="flex cursor-pointer items-center gap-2 text-xs font-semibold text-slate-900">
                     <input
                       type="checkbox"
-                      checked={selectedAccountIds.includes(acc.id)}
+                      checked={selectedCategoryIds.includes(parent.id)}
                       onChange={() =>
-                        setSelectedAccountIds((prev) => toggleId(prev, acc.id))
+                        setSelectedCategoryIds((prev) =>
+                          toggleId(prev, parent.id),
+                        )
                       }
                     />
-                    <span>
-                      {acc.name}{' '}
-                      <span className="text-slate-500">
-                        ({acc.visibility === 'shared' ? 'compartida' : 'personal'})
-                      </span>
-                    </span>
+                    <span>{parent.name} (incluye subcategorías)</span>
                   </label>
-                ))}
-              </div>
-            </fieldset>
+                  {parent.children.length > 0 && (
+                    <div className="mt-1.5 space-y-1 pl-5">
+                      {parent.children.map((child) => (
+                        <label
+                          key={child.id}
+                          className="flex cursor-pointer items-center gap-2 text-xs text-slate-700"
+                        >
+                          <input
+                            type="checkbox"
+                            checked={selectedCategoryIds.includes(child.id)}
+                            onChange={() =>
+                              setSelectedCategoryIds((prev) =>
+                                toggleId(prev, child.id),
+                              )
+                            }
+                          />
+                          <span>{child.name}</span>
+                        </label>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              ))}
+            </div>
+          </fieldset>
 
-            <fieldset className="rounded-xl border border-slate-200 p-3">
-              <legend className="px-1 text-xs font-semibold text-slate-700">
-                Categorías de gasto incluidas
-              </legend>
-              <div className="mt-2 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                {expenseCategoryTree.map((parent) => (
-                  <div
-                    key={parent.id}
-                    className="rounded-lg border border-slate-100 bg-slate-50/70 p-2.5"
-                  >
-                    <label className="flex cursor-pointer items-center gap-2 text-xs font-semibold text-slate-900">
-                      <input
-                        type="checkbox"
-                        checked={selectedCategoryIds.includes(parent.id)}
-                        onChange={() =>
-                          setSelectedCategoryIds((prev) =>
-                            toggleId(prev, parent.id),
-                          )
-                        }
-                      />
-                      <span>{parent.name} (incluye subcategorías)</span>
-                    </label>
-                    {parent.children.length > 0 && (
-                      <div className="mt-1.5 space-y-1 pl-5">
-                        {parent.children.map((child) => (
-                          <label
-                            key={child.id}
-                            className="flex cursor-pointer items-center gap-2 text-xs text-slate-700"
-                          >
-                            <input
-                              type="checkbox"
-                              checked={selectedCategoryIds.includes(child.id)}
-                              onChange={() =>
-                                setSelectedCategoryIds((prev) =>
-                                  toggleId(prev, child.id),
-                                )
-                              }
-                            />
-                            <span>{child.name}</span>
-                          </label>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-                ))}
-              </div>
-            </fieldset>
-
+          <div className="flex flex-wrap justify-end gap-2 border-t border-slate-100 pt-3">
+            <button
+              type="button"
+              disabled={busy}
+              onClick={closeCreateModal}
+              className="rounded-xl border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-60"
+            >
+              Cancelar
+            </button>
             <button
               type="submit"
               disabled={busy}
-              className="w-full rounded-xl bg-teal-700 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-teal-800 disabled:opacity-60 sm:w-auto"
+              className="rounded-xl bg-teal-700 px-4 py-2 text-sm font-semibold text-white transition hover:bg-teal-800 disabled:opacity-60"
             >
               Crear presupuesto
             </button>
-          </form>
-        )}
-      </div>
+          </div>
+        </form>
+      </Modal>
+
+      {!isCreateOpen && activeAccounts.length > 0 && (
+        <MobileFab
+          label="Acceso rápido: Nuevo presupuesto"
+          onClick={openCreateModal}
+        />
+      )}
     </section>
   );
 }

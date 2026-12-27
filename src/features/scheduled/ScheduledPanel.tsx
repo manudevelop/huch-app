@@ -4,6 +4,8 @@ import {
   formatCentsForInput,
   parseAmountToCents,
 } from '../../shared/money/money';
+import { MobileFab } from '../../shared/ui/MobileFab';
+import { Modal } from '../../shared/ui/Modal';
 import type { Account } from '../accounts/accountRepository';
 import type { Category } from '../categories/categoryRepository';
 import { buildCategoryTree } from '../categories/categoryService';
@@ -173,9 +175,22 @@ export function ScheduledPanel({
   const [editBusinessRule, setEditBusinessRule] = useState<BusinessDayRule>('none');
   const [editDescription, setEditDescription] = useState('');
 
+  const [isCreateOpen, setIsCreateOpen] = useState(false);
+  const [createError, setCreateError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+
+  function openCreateModal() {
+    setCreateError(null);
+    setFeedback(null);
+    setIsCreateOpen(true);
+  }
+
+  function closeCreateModal() {
+    setCreateError(null);
+    setIsCreateOpen(false);
+  }
 
   const effectiveAccountId = activeAccounts.some((a) => a.id === accountId)
     ? accountId
@@ -272,11 +287,11 @@ export function ScheduledPanel({
 
   async function handleCreateRule(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    setError(null);
+    setCreateError(null);
     setFeedback(null);
 
     if (!effectiveAccountId) {
-      setError('Crea primero al menos una cuenta activa para planificar.');
+      setCreateError('Crea primero al menos una cuenta activa para planificar.');
       return;
     }
 
@@ -284,7 +299,9 @@ export function ScheduledPanel({
     try {
       expectedAmountCents = parseAmountToCents(amountInput);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Importe orientativo inválido.');
+      setCreateError(
+        err instanceof Error ? err.message : 'Importe orientativo inválido.',
+      );
       return;
     }
 
@@ -319,9 +336,11 @@ export function ScheduledPanel({
       setDescription('');
       setEndDate('');
       setDateWindowDays('0');
+      setCreateError(null);
+      setIsCreateOpen(false);
       setFeedback('Planificación guardada (pendiente de confirmación manual).');
     } catch (err) {
-      setError(
+      setCreateError(
         err instanceof Error ? err.message : 'No se pudo crear la planificación.',
       );
     } finally {
@@ -445,6 +464,13 @@ export function ScheduledPanel({
       )}
       {feedback && <p className="text-sm font-medium text-emerald-700">{feedback}</p>}
 
+      {activeAccounts.length === 0 && (
+        <div className="rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+          Crea primero al menos una cuenta activa en la pestaña{' '}
+          <strong>Cuentas</strong> para planificar gastos o ingresos.
+        </div>
+      )}
+
       {/* ZONA DEDICADA DE PENDIENTES */}
       <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
         <div className="flex flex-wrap items-center justify-between gap-3">
@@ -457,7 +483,7 @@ export function ScheduledPanel({
               con importe y fecha reales u omite cada ocurrencia.
             </p>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <label
               htmlFor="pending-horizon"
               className="text-xs font-medium text-slate-600"
@@ -475,6 +501,14 @@ export function ScheduledPanel({
               <option value="30">Próximos 30 días</option>
               <option value="90">Próximos 90 días</option>
             </select>
+            <button
+              type="button"
+              disabled={activeAccounts.length === 0}
+              onClick={openCreateModal}
+              className="rounded-xl bg-teal-700 px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-teal-800 disabled:cursor-not-allowed disabled:opacity-50 sm:text-sm"
+            >
+              + Nueva planificación
+            </button>
           </div>
         </div>
 
@@ -668,281 +702,301 @@ export function ScheduledPanel({
         )}
       </div>
 
-      {/* FORMULARIO DE NUEVA PLANIFICACIÓN */}
-      <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-        <h3 className="text-base font-semibold text-slate-900">
-          Nueva planificación
-        </h3>
-
-        {activeAccounts.length === 0 ? (
-          <p className="mt-3 text-sm text-slate-600">
-            Crea primero al menos una cuenta activa para planificar gastos o ingresos.
-          </p>
-        ) : (
-          <form
-            onSubmit={handleCreateRule}
-            className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3"
-            noValidate
+      {/* MODAL DE NUEVA PLANIFICACIÓN */}
+      <Modal
+        isOpen={isCreateOpen}
+        title="Nueva planificación"
+        onClose={closeCreateModal}
+        disableClose={busy}
+        maxWidthClass="max-w-2xl"
+      >
+        {createError && (
+          <div
+            role="alert"
+            className="mb-4 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-800"
           >
-            <div>
-              <label
-                htmlFor="sched-name"
-                className="block text-xs font-medium text-slate-700"
-              >
-                Nombre de la planificación
-              </label>
-              <input
-                id="sched-name"
-                type="text"
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                placeholder="Ej. Alquiler, Electricidad..."
-                className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
-              />
-            </div>
-
-            <div>
-              <label
-                htmlFor="sched-type"
-                className="block text-xs font-medium text-slate-700"
-              >
-                Tipo de planificación
-              </label>
-              <select
-                id="sched-type"
-                value={type}
-                onChange={(e) => {
-                  setType(e.target.value as ScheduledTransactionType);
-                  setCategoryId('');
-                }}
-                className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm"
-              >
-                <option value="expense">Gasto</option>
-                <option value="income">Ingreso</option>
-              </select>
-            </div>
-
-            <div>
-              <label
-                htmlFor="sched-amount"
-                className="block text-xs font-medium text-slate-700"
-              >
-                Importe orientativo ({currency})
-              </label>
-              <input
-                id="sched-amount"
-                type="text"
-                inputMode="decimal"
-                value={amountInput}
-                onChange={(e) => setAmountInput(e.target.value)}
-                placeholder="0,00"
-                className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
-              />
-            </div>
-
-            <div>
-              <label
-                htmlFor="sched-account"
-                className="block text-xs font-medium text-slate-700"
-              >
-                Cuenta de la planificación
-              </label>
-              <select
-                id="sched-account"
-                value={effectiveAccountId}
-                onChange={(e) => setAccountId(e.target.value)}
-                className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm"
-              >
-                {activeAccounts.map((acc) => (
-                  <option key={acc.id} value={acc.id}>
-                    {acc.name}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div>
-              <label
-                htmlFor="sched-category"
-                className="block text-xs font-medium text-slate-700"
-              >
-                Categoría de la planificación
-              </label>
-              <select
-                id="sched-category"
-                value={categoryId}
-                onChange={(e) => setCategoryId(e.target.value)}
-                className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm"
-              >
-                <option value="">Sin categoría</option>
-                {renderCategoryOptions(type)}
-              </select>
-            </div>
-
-            <div>
-              <label
-                htmlFor="sched-recurrence"
-                className="block text-xs font-medium text-slate-700"
-              >
-                Periodicidad
-              </label>
-              <select
-                id="sched-recurrence"
-                value={recurrence}
-                onChange={(e) =>
-                  setRecurrence(e.target.value as ScheduleRecurrence)
-                }
-                className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm"
-              >
-                <option value="once">Puntual</option>
-                <option value="weekly">Semanal</option>
-                <option value="biweekly">Quincenal</option>
-                <option value="monthly">Mensual</option>
-                <option value="yearly">Anual</option>
-                <option value="custom">Personalizado</option>
-              </select>
-            </div>
-
-            {recurrence === 'custom' && (
-              <>
-                <div>
-                  <label
-                    htmlFor="sched-custom-value"
-                    className="block text-xs font-medium text-slate-700"
-                  >
-                    Cada cuántos
-                  </label>
-                  <input
-                    id="sched-custom-value"
-                    type="number"
-                    min="1"
-                    value={customIntervalValue}
-                    onChange={(e) => setCustomIntervalValue(e.target.value)}
-                    className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
-                  />
-                </div>
-                <div>
-                  <label
-                    htmlFor="sched-custom-unit"
-                    className="block text-xs font-medium text-slate-700"
-                  >
-                    Unidad personalizada
-                  </label>
-                  <select
-                    id="sched-custom-unit"
-                    value={customIntervalUnit}
-                    onChange={(e) =>
-                      setCustomIntervalUnit(e.target.value as CustomIntervalUnit)
-                    }
-                    className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm"
-                  >
-                    <option value="days">Días</option>
-                    <option value="weeks">Semanas</option>
-                    <option value="months">Meses</option>
-                  </select>
-                </div>
-              </>
-            )}
-
-            <div>
-              <label
-                htmlFor="sched-start"
-                className="block text-xs font-medium text-slate-700"
-              >
-                Fecha de inicio
-              </label>
-              <input
-                id="sched-start"
-                type="date"
-                value={startDate}
-                onChange={(e) => setStartDate(e.target.value)}
-                className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
-              />
-            </div>
-
-            <div>
-              <label
-                htmlFor="sched-end"
-                className="block text-xs font-medium text-slate-700"
-              >
-                Fecha de fin (opcional)
-              </label>
-              <input
-                id="sched-end"
-                type="date"
-                value={endDate}
-                onChange={(e) => setEndDate(e.target.value)}
-                className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
-              />
-            </div>
-
-            <div>
-              <label
-                htmlFor="sched-window"
-                className="block text-xs font-medium text-slate-700"
-              >
-                Ventana orientativa (días)
-              </label>
-              <input
-                id="sched-window"
-                type="number"
-                min="0"
-                value={dateWindowDays}
-                onChange={(e) => setDateWindowDays(e.target.value)}
-                className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
-              />
-            </div>
-
-            <div>
-              <label
-                htmlFor="sched-business-day"
-                className="block text-xs font-medium text-slate-700"
-              >
-                Días hábiles (excluye fines de semana)
-              </label>
-              <select
-                id="sched-business-day"
-                value={businessDayRule}
-                onChange={(e) =>
-                  setBusinessDayRule(e.target.value as BusinessDayRule)
-                }
-                className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm"
-              >
-                <option value="none">Sin ajuste</option>
-                <option value="next">Mover al lunes siguiente</option>
-                <option value="previous">Mover al viernes anterior</option>
-              </select>
-            </div>
-
-            <div className="sm:col-span-2 lg:col-span-2">
-              <label
-                htmlFor="sched-desc"
-                className="block text-xs font-medium text-slate-700"
-              >
-                Nota orientativa (opcional)
-              </label>
-              <input
-                id="sched-desc"
-                type="text"
-                value={description}
-                onChange={(e) => setDescription(e.target.value)}
-                placeholder="Ej. Se cobra entre el día 1 y el 5"
-                className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
-              />
-            </div>
-
-            <div className="sm:col-span-2 lg:col-span-3">
-              <button
-                type="submit"
-                disabled={busy}
-                className="w-full rounded-xl bg-teal-700 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-teal-800 disabled:opacity-60 sm:w-auto"
-              >
-                Crear planificación
-              </button>
-            </div>
-          </form>
+            {createError}
+          </div>
         )}
-      </div>
+
+        <form
+          onSubmit={handleCreateRule}
+          className="grid gap-3 sm:grid-cols-2"
+          noValidate
+        >
+          <div>
+            <label
+              htmlFor="sched-name"
+              className="block text-xs font-medium text-slate-700"
+            >
+              Nombre de la planificación
+            </label>
+            <input
+              id="sched-name"
+              type="text"
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              placeholder="Ej. Alquiler, Electricidad..."
+              className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+            />
+          </div>
+
+          <div>
+            <label
+              htmlFor="sched-type"
+              className="block text-xs font-medium text-slate-700"
+            >
+              Tipo de planificación
+            </label>
+            <select
+              id="sched-type"
+              value={type}
+              onChange={(e) => {
+                setType(e.target.value as ScheduledTransactionType);
+                setCategoryId('');
+              }}
+              className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm"
+            >
+              <option value="expense">Gasto</option>
+              <option value="income">Ingreso</option>
+            </select>
+          </div>
+
+          <div>
+            <label
+              htmlFor="sched-amount"
+              className="block text-xs font-medium text-slate-700"
+            >
+              Importe orientativo ({currency})
+            </label>
+            <input
+              id="sched-amount"
+              type="text"
+              inputMode="decimal"
+              value={amountInput}
+              onChange={(e) => setAmountInput(e.target.value)}
+              placeholder="0,00"
+              className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+            />
+          </div>
+
+          <div>
+            <label
+              htmlFor="sched-account"
+              className="block text-xs font-medium text-slate-700"
+            >
+              Cuenta de la planificación
+            </label>
+            <select
+              id="sched-account"
+              value={effectiveAccountId}
+              onChange={(e) => setAccountId(e.target.value)}
+              className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm"
+            >
+              {activeAccounts.map((acc) => (
+                <option key={acc.id} value={acc.id}>
+                  {acc.name}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div>
+            <label
+              htmlFor="sched-category"
+              className="block text-xs font-medium text-slate-700"
+            >
+              Categoría de la planificación
+            </label>
+            <select
+              id="sched-category"
+              value={categoryId}
+              onChange={(e) => setCategoryId(e.target.value)}
+              className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm"
+            >
+              <option value="">Sin categoría</option>
+              {renderCategoryOptions(type)}
+            </select>
+          </div>
+
+          <div>
+            <label
+              htmlFor="sched-recurrence"
+              className="block text-xs font-medium text-slate-700"
+            >
+              Periodicidad
+            </label>
+            <select
+              id="sched-recurrence"
+              value={recurrence}
+              onChange={(e) =>
+                setRecurrence(e.target.value as ScheduleRecurrence)
+              }
+              className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm"
+            >
+              <option value="once">Puntual</option>
+              <option value="weekly">Semanal</option>
+              <option value="biweekly">Quincenal</option>
+              <option value="monthly">Mensual</option>
+              <option value="yearly">Anual</option>
+              <option value="custom">Personalizado</option>
+            </select>
+          </div>
+
+          {recurrence === 'custom' && (
+            <>
+              <div>
+                <label
+                  htmlFor="sched-custom-value"
+                  className="block text-xs font-medium text-slate-700"
+                >
+                  Cada cuántos
+                </label>
+                <input
+                  id="sched-custom-value"
+                  type="number"
+                  min="1"
+                  value={customIntervalValue}
+                  onChange={(e) => setCustomIntervalValue(e.target.value)}
+                  className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+                />
+              </div>
+              <div>
+                <label
+                  htmlFor="sched-custom-unit"
+                  className="block text-xs font-medium text-slate-700"
+                >
+                  Unidad personalizada
+                </label>
+                <select
+                  id="sched-custom-unit"
+                  value={customIntervalUnit}
+                  onChange={(e) =>
+                    setCustomIntervalUnit(e.target.value as CustomIntervalUnit)
+                  }
+                  className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm"
+                >
+                  <option value="days">Días</option>
+                  <option value="weeks">Semanas</option>
+                  <option value="months">Meses</option>
+                </select>
+              </div>
+            </>
+          )}
+
+          <div>
+            <label
+              htmlFor="sched-start"
+              className="block text-xs font-medium text-slate-700"
+            >
+              Fecha de inicio
+            </label>
+            <input
+              id="sched-start"
+              type="date"
+              value={startDate}
+              onChange={(e) => setStartDate(e.target.value)}
+              className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+            />
+          </div>
+
+          <div>
+            <label
+              htmlFor="sched-end"
+              className="block text-xs font-medium text-slate-700"
+            >
+              Fecha de fin (opcional)
+            </label>
+            <input
+              id="sched-end"
+              type="date"
+              value={endDate}
+              onChange={(e) => setEndDate(e.target.value)}
+              className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+            />
+          </div>
+
+          <div>
+            <label
+              htmlFor="sched-window"
+              className="block text-xs font-medium text-slate-700"
+            >
+              Ventana orientativa (días)
+            </label>
+            <input
+              id="sched-window"
+              type="number"
+              min="0"
+              value={dateWindowDays}
+              onChange={(e) => setDateWindowDays(e.target.value)}
+              className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+            />
+          </div>
+
+          <div>
+            <label
+              htmlFor="sched-business-day"
+              className="block text-xs font-medium text-slate-700"
+            >
+              Días hábiles (excluye fines de semana)
+            </label>
+            <select
+              id="sched-business-day"
+              value={businessDayRule}
+              onChange={(e) =>
+                setBusinessDayRule(e.target.value as BusinessDayRule)
+              }
+              className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm"
+            >
+              <option value="none">Sin ajuste</option>
+              <option value="next">Mover al lunes siguiente</option>
+              <option value="previous">Mover al viernes anterior</option>
+            </select>
+          </div>
+
+          <div className="sm:col-span-2">
+            <label
+              htmlFor="sched-desc"
+              className="block text-xs font-medium text-slate-700"
+            >
+              Nota orientativa (opcional)
+            </label>
+            <input
+              id="sched-desc"
+              type="text"
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+              placeholder="Ej. Se cobra entre el día 1 y el 5"
+              className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+            />
+          </div>
+
+          <div className="flex flex-wrap justify-end gap-2 border-t border-slate-100 pt-3 sm:col-span-2">
+            <button
+              type="button"
+              disabled={busy}
+              onClick={closeCreateModal}
+              className="rounded-xl border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-60"
+            >
+              Cancelar
+            </button>
+            <button
+              type="submit"
+              disabled={busy}
+              className="rounded-xl bg-teal-700 px-4 py-2 text-sm font-semibold text-white transition hover:bg-teal-800 disabled:opacity-60"
+            >
+              Crear planificación
+            </button>
+          </div>
+        </form>
+      </Modal>
+
+      {!isCreateOpen && activeAccounts.length > 0 && (
+        <MobileFab
+          label="Acceso rápido: Nueva planificación"
+          onClick={openCreateModal}
+        />
+      )}
 
       {/* LISTADO DE REGLAS PLANIFICADAS */}
       <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
