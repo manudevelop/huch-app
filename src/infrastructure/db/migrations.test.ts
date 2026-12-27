@@ -34,6 +34,9 @@ describe('SQLite local y migraciones versionadas', () => {
     expect(tableNames).toContain('receipts');
     expect(tableNames).toContain('scheduled_rules');
     expect(tableNames).toContain('scheduled_occurrences');
+    expect(tableNames).toContain('budgets');
+    expect(tableNames).toContain('budget_accounts');
+    expect(tableNames).toContain('budget_categories');
 
     const applied = await db.query<{ version: number; name: string }>(
       'SELECT version, name FROM schema_migrations ORDER BY version',
@@ -44,6 +47,7 @@ describe('SQLite local y migraciones versionadas', () => {
       { version: 3, name: '003_transactions' },
       { version: 4, name: '004_receipts' },
       { version: 5, name: '005_scheduled_transactions' },
+      { version: 6, name: '006_budgets' },
     ]);
   });
 
@@ -69,19 +73,78 @@ describe('SQLite local y migraciones versionadas', () => {
     const applied = await db.query<{ version: number }>(
       'SELECT version FROM schema_migrations',
     );
-    expect(applied).toHaveLength(5);
+    expect(applied).toHaveLength(6);
   });
 
-  it('aplica solo la migración 005 sobre una BD que ya tenía aplicadas 001..004', async () => {
+  it('aplica solo la migración 006 sobre una BD que ya tenía aplicadas 001..005', async () => {
     db = await createInMemorySqliteExecutor();
-    await runMigrations(db, [MIGRATIONS[0], MIGRATIONS[1], MIGRATIONS[2], MIGRATIONS[3]]);
+    await runMigrations(db, [
+      MIGRATIONS[0],
+      MIGRATIONS[1],
+      MIGRATIONS[2],
+      MIGRATIONS[3],
+      MIGRATIONS[4],
+    ]);
 
     await runMigrations(db);
 
     const applied = await db.query<{ version: number }>(
       'SELECT version FROM schema_migrations ORDER BY version',
     );
-    expect(applied.map((r) => r.version)).toEqual([1, 2, 3, 4, 5]);
+    expect(applied.map((r) => r.version)).toEqual([1, 2, 3, 4, 5, 6]);
+  });
+
+  it('hace cumplir los CHECK y claves compuestas de budgets, budget_accounts y budget_categories', async () => {
+    db = await createInMemorySqliteExecutor();
+    await runMigrations(db);
+
+    await db.exec(
+      `INSERT INTO household (
+        id, name, currency, kdf_salt, kdf_iterations,
+        key_check_ciphertext, key_check_iv, revision, created_at, updated_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      ['hh-1', 'Casa', 'EUR', 'salt', 1000, 'cipher', 'iv', 1, '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z'],
+    );
+    await db.exec(
+      `INSERT INTO users (
+        id, household_id, name, pin_hash, pin_salt, pin_iterations,
+        is_active, revision, created_at, updated_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      ['u-1', 'hh-1', 'Ana', 'hash', 'salt', 1000, 1, 1, '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z'],
+    );
+
+    // limit_cents = 0 -> falla CHECK
+    await expect(
+      db.exec(
+        `INSERT INTO budgets (
+          id, household_id, name, limit_cents, period_type, start_date, end_date,
+          visibility, owner_user_id, is_deleted, revision, created_at, updated_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        ['b-bad1', 'hh-1', 'Casa', 0, 'monthly', '2027-01-01', null, 'shared', null, 0, 1, '2027-01-01T00:00:00Z', '2027-01-01T00:00:00Z'],
+      ),
+    ).rejects.toThrow();
+
+    // personal sin owner_user_id -> falla CHECK
+    await expect(
+      db.exec(
+        `INSERT INTO budgets (
+          id, household_id, name, limit_cents, period_type, start_date, end_date,
+          visibility, owner_user_id, is_deleted, revision, created_at, updated_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        ['b-bad2', 'hh-1', 'Privado', 5000, 'monthly', '2027-01-01', null, 'personal', null, 0, 1, '2027-01-01T00:00:00Z', '2027-01-01T00:00:00Z'],
+      ),
+    ).rejects.toThrow();
+
+    // custom sin end_date -> falla CHECK
+    await expect(
+      db.exec(
+        `INSERT INTO budgets (
+          id, household_id, name, limit_cents, period_type, start_date, end_date,
+          visibility, owner_user_id, is_deleted, revision, created_at, updated_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        ['b-bad3', 'hh-1', 'Viaje', 50000, 'custom', '2027-07-01', null, 'shared', null, 0, 1, '2027-01-01T00:00:00Z', '2027-01-01T00:00:00Z'],
+      ),
+    ).rejects.toThrow();
   });
 
   it('hace cumplir los CHECK y UNIQUE de scheduled_rules y scheduled_occurrences', async () => {

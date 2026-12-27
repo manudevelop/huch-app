@@ -3,6 +3,10 @@ import {
   type AccountService,
 } from '../features/accounts/accountService';
 import {
+  createBudgetService,
+  type BudgetService,
+} from '../features/budgets/budgetService';
+import {
   createMemberService,
   type MemberService,
 } from '../features/auth/memberService';
@@ -55,6 +59,7 @@ export interface AppServices {
   readonly transactionService: TransactionService;
   readonly receiptService: ReceiptService;
   readonly scheduledService: ScheduledService;
+  readonly budgetService: BudgetService;
 }
 
 export interface CreateAppServicesOptions {
@@ -114,6 +119,7 @@ export async function createAppServices(
     transactionService,
     receiptService,
     scheduledService,
+    budgetService: createBudgetService(db),
   };
 }
 

@@ -395,4 +395,93 @@ describe('App', () => {
     expect(await screen.findByText('Internet fibra')).toBeInTheDocument();
     expect(screen.getByText(/961,50/)).toBeInTheDocument();
   }, 15_000);
+
+  it('crea presupuestos en la pestaña Presupuestos, agrega gastos de subcategorías bajo la categoría padre y oculta presupuestos personales a otros usuarios', async () => {
+    setNavigatorOnline(true);
+    const user = userEvent.setup();
+
+    render(<App servicesFactory={createTestServicesFactory(true)} />);
+
+    // 1. Setup hogar con Ana y segundo miembro Luis
+    await screen.findByRole('heading', { name: /configura tu hogar/i });
+    await user.type(screen.getByLabelText(/nombre del hogar/i), 'Casa Presup');
+    await user.type(screen.getByLabelText(/^clave maestra/i), 'clave-presup-2026');
+    await user.type(screen.getByLabelText(/confirmar clave maestra/i), 'clave-presup-2026');
+    await user.type(screen.getByLabelText(/tu nombre/i), 'Ana');
+    await user.type(screen.getByLabelText(/^tu pin/i), '1234');
+    await user.click(screen.getByRole('button', { name: /crear hogar/i }));
+    await screen.findByText(/sesión: ana/i);
+
+    await user.click(screen.getByRole('tab', { name: /hogar/i }));
+    await user.type(screen.getByLabelText(/nombre del nuevo miembro/i), 'Luis');
+    await user.type(screen.getByLabelText(/pin inicial/i), '5678');
+    await user.click(screen.getByRole('button', { name: /añadir miembro/i }));
+    await screen.findByText('Luis');
+
+    // 2. Crear Cuenta Casa (compartida) y Ahorro Ana (personal)
+    await user.click(screen.getByRole('tab', { name: /cuentas/i }));
+    await user.type(screen.getByLabelText(/nombre de la cuenta/i), 'Cuenta Casa');
+    await user.selectOptions(screen.getByLabelText(/visibilidad/i), 'shared');
+    await user.click(screen.getByRole('button', { name: /crear cuenta/i }));
+    await screen.findByText('Cuenta Casa');
+
+    await user.type(screen.getByLabelText(/nombre de la cuenta/i), 'Ahorro Ana');
+    await user.selectOptions(screen.getByLabelText(/visibilidad/i), 'personal');
+    await user.click(screen.getByRole('button', { name: /crear cuenta/i }));
+    await screen.findByText('Ahorro Ana');
+
+    // 3. Registrar gastos en subcategorías de Casa: Electricidad (100 EUR) y Alquiler (400 EUR)
+    await user.click(screen.getByRole('tab', { name: /movimientos/i }));
+    const catSelect = screen.getByLabelText(/^categoría$/i);
+    const luzOpt = Array.from(catSelect.querySelectorAll('option')).find((o) =>
+      o.textContent?.includes('Electricidad'),
+    )!;
+    const alqOpt = Array.from(catSelect.querySelectorAll('option')).find((o) =>
+      o.textContent?.includes('Alquiler'),
+    )!;
+
+    await user.type(screen.getByLabelText(/^importe/i), '100');
+    await user.selectOptions(catSelect, luzOpt.value);
+    await user.type(screen.getByLabelText(/descripción/i), 'Luz mes');
+    await user.click(screen.getByRole('button', { name: /registrar movimiento/i }));
+    await screen.findByText('Luz mes');
+
+    await user.type(screen.getByLabelText(/^importe/i), '400');
+    await user.selectOptions(catSelect, alqOpt.value);
+    await user.type(screen.getByLabelText(/descripción/i), 'Alquiler mes');
+    await user.click(screen.getByRole('button', { name: /registrar movimiento/i }));
+    await screen.findByText('Alquiler mes');
+
+    // 4. Pestaña Presupuestos: crear presupuesto mensual compartido sobre categoría padre "Casa" (límite 600 EUR)
+    await user.click(screen.getByRole('tab', { name: /presupuestos/i }));
+    await user.type(screen.getByLabelText(/nombre del presupuesto/i), 'Tope Casa');
+    await user.type(screen.getByLabelText(/límite de gasto/i), '600');
+    await user.click(screen.getByRole('checkbox', { name: /cuenta casa/i }));
+    await user.click(screen.getByRole('checkbox', { name: /^casa \(incluye subcategorías\)$/i }));
+    await user.click(screen.getByRole('button', { name: /crear presupuesto/i }));
+
+    // 500 / 600 EUR = 83% -> estado Cerca del límite
+    expect(await screen.findByText('Tope Casa')).toBeInTheDocument();
+    expect(screen.getByText(/500,00/)).toBeInTheDocument();
+    expect(screen.getByText(/cerca del límite/i)).toBeInTheDocument();
+
+    // Crear presupuesto con cuenta personal de Ana -> invisible para Luis
+    await user.type(screen.getByLabelText(/nombre del presupuesto/i), 'Caprichos Ana');
+    await user.type(screen.getByLabelText(/límite de gasto/i), '200');
+    await user.click(screen.getByRole('checkbox', { name: /ahorro ana/i }));
+    await user.click(screen.getByRole('checkbox', { name: /^casa \(incluye subcategorías\)$/i }));
+    await user.click(screen.getByRole('button', { name: /crear presupuesto/i }));
+    expect(await screen.findByText('Caprichos Ana')).toBeInTheDocument();
+
+    // 5. Cambiar a Luis: ve "Tope Casa" (compartido), nunca "Caprichos Ana" (personal de Ana)
+    await user.click(screen.getByRole('button', { name: /cambiar usuario/i }));
+    await user.click(await screen.findByRole('button', { name: /luis/i }));
+    await user.type(screen.getByLabelText(/pin de luis/i), '5678');
+    await user.click(screen.getByRole('button', { name: /entrar/i }));
+    await screen.findByText(/sesión: luis/i);
+
+    await user.click(screen.getByRole('tab', { name: /presupuestos/i }));
+    expect(await screen.findByText('Tope Casa')).toBeInTheDocument();
+    expect(screen.queryByText('Caprichos Ana')).not.toBeInTheDocument();
+  }, 15_000);
 });
