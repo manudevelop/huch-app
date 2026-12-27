@@ -32,6 +32,11 @@ import {
   type CreateScheduledRuleFormPayload,
   type UpdateScheduledRuleFormPayload,
 } from '../features/scheduled/ScheduledPanel';
+import { SyncConflictsModal } from '../features/sync/SyncConflictsModal';
+import type {
+  SyncConflict,
+  SyncConflictChoice,
+} from '../features/sync/syncTypes';
 import type { VisibleTransaction } from '../features/transactions/transactionRepository';
 import type { TransactionFilters } from '../features/transactions/transactionService';
 import {
@@ -79,6 +84,8 @@ export function App({ servicesFactory = createBrowserAppServices }: AppProps) {
   const [pendingHorizonDays, setPendingHorizonDays] = useState(30);
   const [budgets, setBudgets] = useState<BudgetProgress[]>([]);
   const [budgetReferenceDate, setBudgetReferenceDate] = useState(getTodayIso);
+  const [conflicts, setConflicts] = useState<SyncConflict[]>([]);
+  const [conflictsModalOpen, setConflictsModalOpen] = useState(false);
   const [masterKeyUnlocked, setMasterKeyUnlocked] = useState(true);
   const [loading, setLoading] = useState(true);
 
@@ -111,6 +118,7 @@ export function App({ servicesFactory = createBrowserAppServices }: AppProps) {
         loadedRules,
         loadedPending,
         loadedBudgets,
+        loadedConflicts,
       ] = await Promise.all([
         svc.accountService.listVisibleAccounts(householdId, viewerUserId, {
           includeArchived: true,
@@ -129,6 +137,9 @@ export function App({ servicesFactory = createBrowserAppServices }: AppProps) {
         svc.budgetService.listVisibleBudgets(householdId, viewerUserId, {
           referenceDate: budgetRefDate,
         }),
+        svc.syncService
+          ? svc.syncService.listVisibleConflicts(householdId, viewerUserId)
+          : Promise.resolve([]),
       ]);
       setAccounts(loadedAccounts);
       setCategories(loadedCategories);
@@ -137,6 +148,7 @@ export function App({ servicesFactory = createBrowserAppServices }: AppProps) {
       setScheduledRules(loadedRules);
       setPendingOccurrences(loadedPending);
       setBudgets(loadedBudgets);
+      setConflicts(loadedConflicts);
     },
     [],
   );
@@ -185,6 +197,8 @@ export function App({ servicesFactory = createBrowserAppServices }: AppProps) {
     setPendingHorizonDays(30);
     setBudgets([]);
     setBudgetReferenceDate(getTodayIso());
+    setConflicts([]);
+    setConflictsModalOpen(false);
     setTxFilters({});
     setActiveTab('transactions');
   }
@@ -277,6 +291,7 @@ export function App({ servicesFactory = createBrowserAppServices }: AppProps) {
       loadedRules,
       loadedPending,
       loadedBudgets,
+      loadedConflicts,
     ] = await Promise.all([
       services.accountService.listVisibleAccounts(household.id, activeUser.id, {
         includeArchived: true,
@@ -299,6 +314,9 @@ export function App({ servicesFactory = createBrowserAppServices }: AppProps) {
       services.budgetService.listVisibleBudgets(household.id, activeUser.id, {
         referenceDate: activeBudgetDate,
       }),
+      services.syncService
+        ? services.syncService.listVisibleConflicts(household.id, activeUser.id)
+        : Promise.resolve([]),
     ]);
     setAccounts(list);
     setTransactions(loadedTransactions);
@@ -306,6 +324,16 @@ export function App({ servicesFactory = createBrowserAppServices }: AppProps) {
     setScheduledRules(loadedRules);
     setPendingOccurrences(loadedPending);
     setBudgets(loadedBudgets);
+    setConflicts(loadedConflicts);
+  }
+
+  async function handleResolveConflict(
+    conflictId: string,
+    choice: SyncConflictChoice,
+  ) {
+    if (!services?.syncService || !activeUser) return;
+    await services.syncService.resolveConflict(conflictId, choice, activeUser.id);
+    await refreshAccountsAndLedger();
   }
 
   async function handleCreateAccount(payload: CreateAccountFormPayload) {
@@ -701,6 +729,29 @@ export function App({ servicesFactory = createBrowserAppServices }: AppProps) {
           />
         )}
 
+        {!loading && !initError && household && activeUser && conflicts.length > 0 && (
+          <div
+            role="region"
+            aria-label="Aviso de conflictos de sincronización"
+            className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-950 shadow-xs"
+          >
+            <p className="font-medium">
+              Tienes {conflicts.length}{' '}
+              {conflicts.length === 1
+                ? 'conflicto de sincronización pendiente'
+                : 'conflictos de sincronización pendientes'}{' '}
+              de revisar.
+            </p>
+            <button
+              type="button"
+              onClick={() => setConflictsModalOpen(true)}
+              className="rounded-xl bg-amber-800 px-3.5 py-1.5 text-xs font-semibold text-white transition hover:bg-amber-900"
+            >
+              Revisar conflictos
+            </button>
+          </div>
+        )}
+
         {!loading && !initError && household && activeUser && activeTab === 'transactions' && (
           <TransactionsPanel
             currency={household.currency}
@@ -791,6 +842,16 @@ export function App({ servicesFactory = createBrowserAppServices }: AppProps) {
               onDeactivateMember={handleDeactivateMember}
             />
           </>
+        )}
+
+        {household && activeUser && (
+          <SyncConflictsModal
+            isOpen={conflictsModalOpen}
+            currency={household.currency}
+            conflicts={conflicts}
+            onResolveConflict={handleResolveConflict}
+            onClose={() => setConflictsModalOpen(false)}
+          />
         )}
       </main>
     </div>

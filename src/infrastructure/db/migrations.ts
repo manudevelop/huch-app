@@ -256,6 +256,75 @@ export const MIGRATIONS: readonly Migration[] = [
       );
     `,
   },
+  {
+    version: 7,
+    name: '007_sync_metadata',
+    sql: `
+      CREATE TABLE sync_state (
+        id INTEGER PRIMARY KEY CHECK (id = 1),
+        device_id TEXT NOT NULL,
+        local_seq INTEGER NOT NULL DEFAULT 0 CHECK (local_seq >= 0),
+        last_synced_at TEXT,
+        last_snapshot_path TEXT,
+        deltas_since_snapshot INTEGER NOT NULL DEFAULT 0 CHECK (deltas_since_snapshot >= 0)
+      );
+
+      CREATE TABLE sync_entity_watermarks (
+        entity_type TEXT NOT NULL CHECK (
+          entity_type IN (
+            'household', 'user', 'account', 'category',
+            'transaction', 'receipt', 'scheduled_rule',
+            'scheduled_occurrence', 'budget'
+          )
+        ),
+        entity_id TEXT NOT NULL,
+        synced_revision INTEGER NOT NULL CHECK (synced_revision >= 1),
+        synced_payload_json TEXT NOT NULL,
+        updated_at TEXT NOT NULL,
+        PRIMARY KEY (entity_type, entity_id)
+      );
+
+      CREATE TABLE sync_applied_deltas (
+        delta_path TEXT PRIMARY KEY,
+        applied_at TEXT NOT NULL
+      );
+
+      CREATE TABLE sync_conflicts (
+        id TEXT PRIMARY KEY,
+        household_id TEXT NOT NULL REFERENCES household(id),
+        entity_type TEXT NOT NULL CHECK (
+          entity_type IN (
+            'household', 'user', 'account', 'category',
+            'transaction', 'receipt', 'scheduled_rule',
+            'scheduled_occurrence', 'budget'
+          )
+        ),
+        entity_id TEXT NOT NULL,
+        reason TEXT NOT NULL CHECK (
+          reason IN ('concurrent_edit', 'deterministic_occurrence_collision')
+        ),
+        local_payload_json TEXT NOT NULL,
+        remote_payload_json TEXT NOT NULL,
+        remote_revision INTEGER NOT NULL CHECK (remote_revision >= 1),
+        visibility TEXT NOT NULL CHECK (visibility IN ('shared', 'personal')),
+        owner_user_id TEXT REFERENCES users(id),
+        status TEXT NOT NULL DEFAULT 'open' CHECK (status IN ('open', 'resolved')),
+        resolved_choice TEXT CHECK (
+          (status = 'open' AND resolved_choice IS NULL) OR
+          (status = 'resolved' AND resolved_choice IS NOT NULL AND resolved_choice IN ('local', 'remote'))
+        ),
+        created_at TEXT NOT NULL,
+        resolved_at TEXT,
+        CHECK (
+          (visibility = 'shared' AND owner_user_id IS NULL) OR
+          (visibility = 'personal' AND owner_user_id IS NOT NULL)
+        )
+      );
+
+      CREATE INDEX idx_sync_conflicts_visibility
+        ON sync_conflicts(household_id, status, visibility, owner_user_id);
+    `,
+  },
 ];
 
 export async function runMigrations(

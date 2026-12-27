@@ -313,4 +313,42 @@ describe('receiptService', () => {
       f.receiptService.deleteReceipt(mixedReceipt.id, f.luis.id),
     ).rejects.toThrow(/no existe o no tienes acceso/i);
   });
+
+  it('descarga bajo demanda un ticket pending_download, verifica SHA-256/AAD, lo guarda en caché local y actualiza local_status a synced', async () => {
+    const f = await setupFixture();
+    const rawBytes = new Uint8Array([44, 55, 66, 77, 88]);
+    const meta = await f.receiptService.attachReceipt({
+      transactionId: f.sharedTx.id,
+      actorUserId: f.ana.id,
+      file: new Blob([rawBytes], { type: 'image/jpeg' }),
+    });
+
+    // Simular blob remoto cifrado y dispositivo sin caché local (pending_download)
+    const remoteEncrypted = (await f.blobStore.get(meta.id))!;
+    await f.blobStore.delete(meta.id);
+    await f.db.exec(
+      "UPDATE receipts SET local_status = 'pending_download' WHERE id = ?",
+      [meta.id],
+    );
+
+    const lazyService = createReceiptService({
+      db: f.db,
+      blobStore: f.blobStore,
+      compressor: createStubCompressor(),
+      getMasterKey: () => f.householdService.getMasterKey(),
+      downloadReceiptBlob: async (id) => (id === meta.id ? remoteEncrypted : null),
+    });
+
+    const decrypted = await lazyService.getReceiptImage(meta.id, f.luis.id);
+    expect(decrypted.bytes).toEqual(rawBytes);
+    expect(decrypted.metadata.localStatus).toBe('synced');
+    expect(await f.blobStore.has(meta.id)).toBe(true);
+
+    // local_status actualizado a synced sin incrementar revision
+    const rows = await f.db.query<{ local_status: string; revision: number }>(
+      'SELECT local_status, revision FROM receipts WHERE id = ?',
+      [meta.id],
+    );
+    expect(rows).toEqual([{ local_status: 'synced', revision: 1 }]);
+  });
 });

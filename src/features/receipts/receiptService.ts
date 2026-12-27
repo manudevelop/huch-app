@@ -13,6 +13,7 @@ import {
   insertReceiptRecord,
   softDeleteReceiptRecord,
   toReceiptMetadata,
+  updateReceiptLocalStatus,
   type ReceiptMetadata,
   type ReceiptRecord,
 } from './receiptRepository';
@@ -55,6 +56,7 @@ export interface ReceiptServiceDeps {
   blobStore: ReceiptBlobStore;
   compressor: ImageCompressor;
   getMasterKey: () => Promise<CryptoKey | null>;
+  downloadReceiptBlob?: (receiptId: string) => Promise<Uint8Array | null>;
 }
 
 const RECEIPT_ACCESS_ERROR = 'El ticket no existe o no tienes acceso.';
@@ -68,6 +70,7 @@ export function createReceiptService({
   blobStore,
   compressor,
   getMasterKey,
+  downloadReceiptBlob,
 }: ReceiptServiceDeps): ReceiptService {
   async function requireMasterKey(): Promise<CryptoKey> {
     const key = await getMasterKey();
@@ -181,7 +184,17 @@ export function createReceiptService({
       }
 
       const masterKey = await requireMasterKey();
-      const encryptedBytes = await blobStore.get(record.id);
+      let encryptedBytes = await blobStore.get(record.id);
+      let downloadedNow = false;
+
+      if (!encryptedBytes && downloadReceiptBlob) {
+        const remoteEncrypted = await downloadReceiptBlob(record.id);
+        if (remoteEncrypted) {
+          encryptedBytes = remoteEncrypted;
+          downloadedNow = true;
+        }
+      }
+
       if (!encryptedBytes) {
         throw new Error(
           'La imagen cifrada de este ticket no está disponible localmente en este dispositivo.',
@@ -194,8 +207,23 @@ export function createReceiptService({
         receiptAad(record.id),
       );
 
+      if (downloadedNow) {
+        const actualSha256 = await sha256Hex(decrypted);
+        if (actualSha256 !== record.sha256) {
+          throw new Error(
+            'El ticket descargado no supera la verificación de integridad SHA-256.',
+          );
+        }
+        await blobStore.put(record.id, encryptedBytes);
+        await updateReceiptLocalStatus(db, record.id, 'synced');
+      }
+
+      const metadata = toReceiptMetadata(
+        downloadedNow ? { ...record, localStatus: 'synced' } : record,
+      );
+
       return {
-        metadata: toReceiptMetadata(record),
+        metadata,
         bytes: decrypted,
       };
     },

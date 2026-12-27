@@ -32,6 +32,10 @@ import {
   type ScheduledService,
 } from '../features/scheduled/scheduledService';
 import {
+  createSyncService,
+  type SyncService,
+} from '../features/sync/syncService';
+import {
   createTransactionService,
   type TransactionService,
 } from '../features/transactions/transactionService';
@@ -48,6 +52,7 @@ import {
   createMemoryReceiptBlobStore,
   type ReceiptBlobStore,
 } from '../infrastructure/storage/receiptBlobStore';
+import type { StorageProvider } from '../infrastructure/storage/storageProvider';
 
 export interface AppServices {
   readonly db: SqlExecutor;
@@ -60,6 +65,7 @@ export interface AppServices {
   readonly receiptService: ReceiptService;
   readonly scheduledService: ScheduledService;
   readonly budgetService: BudgetService;
+  readonly syncService?: SyncService;
 }
 
 export interface CreateAppServicesOptions {
@@ -67,6 +73,8 @@ export interface CreateAppServicesOptions {
   keyVault?: KeyVault;
   blobStore?: ReceiptBlobStore;
   compressor?: ImageCompressor;
+  storageProvider?: StorageProvider;
+  snapshotThreshold?: number;
 }
 
 export async function createAppServices(
@@ -80,7 +88,9 @@ export async function createAppServices(
     ('cryptoConfig' in cryptoOrOptions ||
       'keyVault' in cryptoOrOptions ||
       'blobStore' in cryptoOrOptions ||
-      'compressor' in cryptoOrOptions);
+      'compressor' in cryptoOrOptions ||
+      'storageProvider' in cryptoOrOptions ||
+      'snapshotThreshold' in cryptoOrOptions);
 
   const options: CreateAppServicesOptions = isOptionsObj
     ? (cryptoOrOptions as CreateAppServicesOptions)
@@ -101,11 +111,25 @@ export async function createAppServices(
     blobStore,
     compressor,
     getMasterKey: () => householdService.getMasterKey(),
+    downloadReceiptBlob: options.storageProvider
+      ? (receiptId) =>
+          options.storageProvider!.get(`receipts/${receiptId}.enc`)
+      : undefined,
   });
   const scheduledService = createScheduledService({
     db,
     receiptService,
   });
+  const syncService = options.storageProvider
+    ? createSyncService({
+        db,
+        storageProvider: options.storageProvider,
+        blobStore,
+        keyVault,
+        getMasterKey: () => householdService.getMasterKey(),
+        snapshotThreshold: options.snapshotThreshold,
+      })
+    : undefined;
 
   return {
     db,
@@ -120,6 +144,7 @@ export async function createAppServices(
     receiptService,
     scheduledService,
     budgetService: createBudgetService(db),
+    syncService,
   };
 }
 

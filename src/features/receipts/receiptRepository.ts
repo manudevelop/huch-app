@@ -151,3 +151,14 @@ export async function softDeleteReceiptRecord(
     [updatedAt, receiptId],
   );
 }
+
+export async function updateReceiptLocalStatus(
+  tx: SqlTransaction,
+  receiptId: string,
+  localStatus: ReceiptLocalStatus,
+): Promise<void> {
+  await tx.exec('UPDATE receipts SET local_status = ? WHERE id = ?', [
+    localStatus,
+    receiptId,
+  ]);
+}
