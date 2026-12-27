@@ -16,12 +16,30 @@ import {
   type HouseholdService,
 } from '../features/household/householdService';
 import {
+  createBrowserImageCompressor,
+  type ImageCompressor,
+} from '../features/receipts/imageCompressor';
+import {
+  createReceiptService,
+  type ReceiptService,
+} from '../features/receipts/receiptService';
+import {
   createTransactionService,
   type TransactionService,
 } from '../features/transactions/transactionService';
+import {
+  createBrowserKeyVault,
+  createMemoryKeyVault,
+  type KeyVault,
+} from '../infrastructure/crypto/keyVault';
 import { runMigrations } from '../infrastructure/db/migrations';
 import { createWorkerSqliteClient } from '../infrastructure/db/sqliteClient';
 import type { SqlExecutor } from '../infrastructure/db/types';
+import {
+  createBrowserReceiptBlobStore,
+  createMemoryReceiptBlobStore,
+  type ReceiptBlobStore,
+} from '../infrastructure/storage/receiptBlobStore';
 
 export interface AppServices {
   readonly db: SqlExecutor;
@@ -31,23 +49,61 @@ export interface AppServices {
   readonly accountService: AccountService;
   readonly categoryService: CategoryService;
   readonly transactionService: TransactionService;
+  readonly receiptService: ReceiptService;
+}
+
+export interface CreateAppServicesOptions {
+  cryptoConfig?: HouseholdCryptoConfig;
+  keyVault?: KeyVault;
+  blobStore?: ReceiptBlobStore;
+  compressor?: ImageCompressor;
 }
 
 export async function createAppServices(
   db: SqlExecutor,
-  cryptoConfig?: HouseholdCryptoConfig,
+  cryptoOrOptions?: HouseholdCryptoConfig | CreateAppServicesOptions,
 ): Promise<AppServices> {
   await runMigrations(db);
+
+  const isOptionsObj =
+    cryptoOrOptions !== undefined &&
+    ('cryptoConfig' in cryptoOrOptions ||
+      'keyVault' in cryptoOrOptions ||
+      'blobStore' in cryptoOrOptions ||
+      'compressor' in cryptoOrOptions);
+
+  const options: CreateAppServicesOptions = isOptionsObj
+    ? (cryptoOrOptions as CreateAppServicesOptions)
+    : { cryptoConfig: cryptoOrOptions as HouseholdCryptoConfig | undefined };
+
+  const keyVault = options.keyVault ?? createMemoryKeyVault();
+  const blobStore = options.blobStore ?? createMemoryReceiptBlobStore();
+  const compressor = options.compressor ?? createBrowserImageCompressor();
+
+  const householdService = createHouseholdService(
+    db,
+    options.cryptoConfig,
+    keyVault,
+  );
+  const transactionService = createTransactionService(db, blobStore);
+  const receiptService = createReceiptService({
+    db,
+    blobStore,
+    compressor,
+    getMasterKey: () => householdService.getMasterKey(),
+  });
+
   return {
     db,
     isPersistent: db.isPersistent,
-    householdService: createHouseholdService(db, cryptoConfig),
+    householdService,
     memberService: createMemberService(db, {
-      pinIterations: cryptoConfig?.pinIterations,
+      pinIterations: options.cryptoConfig?.pinIterations,
     }),
     accountService: createAccountService(db),
     categoryService: createCategoryService(db),
-    transactionService: createTransactionService(db),
+    transactionService,
+    receiptService,
   };
 }
 
@@ -56,7 +112,11 @@ let browserServicesPromise: Promise<AppServices> | null = null;
 export function createBrowserAppServices(): Promise<AppServices> {
   if (!browserServicesPromise) {
     browserServicesPromise = createWorkerSqliteClient().then((db) =>
-      createAppServices(db),
+      createAppServices(db, {
+        keyVault: createBrowserKeyVault(),
+        blobStore: createBrowserReceiptBlobStore(),
+        compressor: createBrowserImageCompressor(),
+      }),
     );
   }
   return browserServicesPromise;

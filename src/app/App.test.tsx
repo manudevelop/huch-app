@@ -1,8 +1,11 @@
 import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { blobToUint8Array } from '../features/receipts/imageCompressor';
+import { createMemoryKeyVault } from '../infrastructure/crypto/keyVault';
 import { createInMemorySqliteExecutor } from '../infrastructure/db/sqliteMemory';
 import type { SqlExecutor } from '../infrastructure/db/types';
+import { createMemoryReceiptBlobStore } from '../infrastructure/storage/receiptBlobStore';
 import { App } from './App';
 import { createAppServices, type AppServices } from './appServices';
 
@@ -33,7 +36,21 @@ describe('App', () => {
         isPersistent,
       };
       openDbs.push(db);
-      return createAppServices(db, FAST_CRYPTO);
+      return createAppServices(db, {
+        cryptoConfig: FAST_CRYPTO,
+        keyVault: createMemoryKeyVault(),
+        blobStore: createMemoryReceiptBlobStore(),
+        compressor: {
+          async compress(file) {
+            return {
+              bytes: await blobToUint8Array(file),
+              mimeType: 'image/webp',
+              width: 800,
+              height: 600,
+            };
+          },
+        },
+      });
     };
   }
 
@@ -192,5 +209,96 @@ describe('App', () => {
     await user.selectOptions(filterCatSelect, casaParentOption.value);
     expect(await screen.findByText('Recibo luz')).toBeInTheDocument();
     expect(screen.queryByText('Aporte de Ana')).not.toBeInTheDocument();
+  });
+
+  it('adjunta un ticket cifrado a un movimiento, lo visualiza descifrado y permite desbloquear clave maestra tras limpiar KeyVault', async () => {
+    setNavigatorOnline(true);
+    vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:ticket-app-e2e');
+    vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {});
+
+    const keyVault = createMemoryKeyVault();
+    const blobStore = createMemoryReceiptBlobStore();
+    const user = userEvent.setup();
+
+    render(
+      <App
+        servicesFactory={async () => {
+          const rawDb = await createInMemorySqliteExecutor();
+          const db: SqlExecutor = { ...rawDb, isPersistent: true };
+          openDbs.push(db);
+          return createAppServices(db, {
+            cryptoConfig: FAST_CRYPTO,
+            keyVault,
+            blobStore,
+            compressor: {
+              async compress(file) {
+                return {
+                  bytes: await blobToUint8Array(file),
+                  mimeType: 'image/webp',
+                  width: 640,
+                  height: 480,
+                };
+              },
+            },
+          });
+        }}
+      />,
+    );
+
+    // 1. Configurar hogar y crear cuenta compartida
+    await screen.findByRole('heading', { name: /configura tu hogar/i });
+    await user.type(screen.getByLabelText(/nombre del hogar/i), 'Casa Ticket');
+    await user.type(screen.getByLabelText(/^clave maestra/i), 'clave-ticket-2026');
+    await user.type(screen.getByLabelText(/confirmar clave maestra/i), 'clave-ticket-2026');
+    await user.type(screen.getByLabelText(/tu nombre/i), 'Ana');
+    await user.type(screen.getByLabelText(/^tu pin/i), '1234');
+    await user.click(screen.getByRole('button', { name: /crear hogar/i }));
+
+    await screen.findByText(/sesión: ana/i);
+    await user.click(screen.getByRole('tab', { name: /cuentas/i }));
+    await user.type(screen.getByLabelText(/nombre de la cuenta/i), 'Cuenta Casa');
+    await user.click(screen.getByRole('button', { name: /crear cuenta/i }));
+    await screen.findByText('Cuenta Casa');
+
+    // 2. Registrar movimiento con ticket adjunto
+    await user.click(screen.getByRole('tab', { name: /movimientos/i }));
+    const fileInput = screen.getByLabelText(/elegir imagen del ticket/i);
+    const ticketFile = new File([new Uint8Array([10, 20, 30, 40])], 'super.jpg', {
+      type: 'image/jpeg',
+    });
+    await user.upload(fileInput, ticketFile);
+    await user.type(screen.getByLabelText(/^importe/i), '42,50');
+    await user.type(screen.getByLabelText(/descripción/i), 'Ticket super');
+    await user.click(screen.getByRole('button', { name: /registrar movimiento/i }));
+
+    // 3. Ver ticket descifrado en el visor modal
+    const viewBtn = await screen.findByRole('button', {
+      name: /ver ticket de ticket super/i,
+    });
+    await user.click(viewBtn);
+    const img = await screen.findByRole('img', { name: /ticket de ticket super/i });
+    expect(img).toHaveAttribute('src', 'blob:ticket-app-e2e');
+    await user.click(screen.getByRole('button', { name: /cerrar/i }));
+
+    // 4. Simular dispositivo sin clave en KeyVault -> desbloqueo único y nueva lectura
+    const householdRows = await openDbs[openDbs.length - 1].query<{ id: string }>(
+      'SELECT id FROM household',
+    );
+    await keyVault.clearKey(householdRows[0].id);
+
+    await user.click(screen.getByRole('button', { name: /ver ticket de ticket super/i }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(/clave maestra/i);
+    await user.click(screen.getByRole('button', { name: /cerrar/i }));
+
+    const unlockInput = await screen.findByLabelText(/clave maestra del hogar/i);
+    await user.type(unlockInput, 'clave-ticket-2026');
+    await user.click(screen.getByRole('button', { name: /desbloquear clave/i }));
+    expect(
+      await screen.findByText(/clave maestra desbloqueada en este dispositivo/i),
+    ).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: /ver ticket de ticket super/i }));
+    expect(await screen.findByRole('img', { name: /ticket de ticket super/i })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /cerrar/i }));
   });
 });

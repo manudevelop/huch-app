@@ -92,6 +92,7 @@ const sampleTransactions: VisibleTransaction[] = [
     createdByUserName: 'Ana',
     recordedAt: '2026-12-20T18:30:00Z',
     revision: 1,
+    receiptId: 'rec-luz',
     canMutate: true,
   },
   {
@@ -114,6 +115,7 @@ const sampleTransactions: VisibleTransaction[] = [
     createdByUserName: 'Luis',
     recordedAt: '2026-12-21T09:00:00Z',
     revision: 1,
+    receiptId: null,
     canMutate: false,
   },
 ];
@@ -169,6 +171,7 @@ describe('TransactionsPanel', () => {
       categoryId: 'cat-luz',
       transactionDate: '2026-12-27',
       description: 'Recibo extra',
+      receiptFile: null,
     });
 
     // Cambiar a modo Transferencia y registrar
@@ -207,5 +210,83 @@ describe('TransactionsPanel', () => {
 
     await user.click(screen.getByRole('button', { name: /eliminar factura luz/i }));
     expect(onDeleteTransaction).toHaveBeenCalledWith('tx-1');
+  });
+
+  it('expone controles de cámara (capture=environment) y archivo, botón Ver ticket y desbloqueo de clave maestra', async () => {
+    const user = userEvent.setup();
+    const onCreateTransaction = vi.fn().mockResolvedValue(undefined);
+    const onUnlockMasterKey = vi.fn().mockResolvedValue(true);
+    const onLoadReceipt = vi.fn().mockResolvedValue({
+      metadata: {
+        id: 'rec-luz',
+        householdId: 'hh-1',
+        transactionId: 'tx-1',
+        mimeType: 'image/webp',
+        byteSize: 1024,
+        encryptedByteSize: 1053,
+        width: 400,
+        height: 300,
+        sha256: 'b'.repeat(64),
+        localStatus: 'local_only',
+        revision: 1,
+        createdAt: '2026-12-20T18:30:00Z',
+        updatedAt: '2026-12-20T18:30:00Z',
+      },
+      bytes: new Uint8Array(new ArrayBuffer(4)),
+    });
+    vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:ticket-luz');
+    vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {});
+
+    render(
+      <TransactionsPanel
+        currency="EUR"
+        accounts={accounts}
+        balances={{ 'acc-shared': 145_410 }}
+        categories={categories}
+        transactions={sampleTransactions}
+        filters={{}}
+        masterKeyUnlocked={false}
+        onUnlockMasterKey={onUnlockMasterKey}
+        onLoadReceipt={onLoadReceipt}
+        onFiltersChange={vi.fn()}
+        onCreateTransaction={onCreateTransaction}
+        onUpdateTransaction={vi.fn()}
+        onDeleteTransaction={vi.fn()}
+      />,
+    );
+
+    // Banner de desbloqueo de clave maestra visible cuando masterKeyUnlocked=false
+    const unlockInput = screen.getByLabelText(/clave maestra del hogar/i);
+    await user.type(unlockInput, 'mi-clave-hogar');
+    await user.click(screen.getByRole('button', { name: /desbloquear clave/i }));
+    expect(onUnlockMasterKey).toHaveBeenCalledWith('mi-clave-hogar');
+
+    // Inputs de cámara (Android) y archivo (Windows/galería)
+    const cameraInput = screen.getByLabelText(/tomar foto del ticket/i);
+    expect(cameraInput).toHaveAttribute('accept', 'image/*');
+    expect(cameraInput).toHaveAttribute('capture', 'environment');
+
+    const fileInput = screen.getByLabelText(/elegir imagen del ticket/i);
+    expect(fileInput).toHaveAttribute('accept', 'image/*');
+    expect(fileInput).not.toHaveAttribute('capture');
+
+    const ticketFile = new File([new Uint8Array([1, 2, 3])], 'ticket.jpg', {
+      type: 'image/jpeg',
+    });
+    await user.upload(fileInput, ticketFile);
+    expect(screen.getByText(/ticket\.jpg/i)).toBeInTheDocument();
+
+    await user.type(screen.getByLabelText(/^importe/i), '12,00');
+    await user.click(screen.getByRole('button', { name: /registrar movimiento/i }));
+    expect(onCreateTransaction).toHaveBeenCalledWith(
+      expect.objectContaining({
+        amountCents: 1200,
+        receiptFile: ticketFile,
+      }),
+    );
+
+    // Botón Ver ticket en el movimiento con receiptId
+    await user.click(screen.getByRole('button', { name: /ver ticket de factura luz/i }));
+    expect(await screen.findByRole('img', { name: /ticket de factura luz/i })).toBeInTheDocument();
   });
 });

@@ -17,6 +17,7 @@ import { HouseholdSettingsCard } from '../features/household/HouseholdSettingsCa
 import { HouseholdSetupForm } from '../features/household/HouseholdSetupForm';
 import type { Household } from '../features/household/householdRepository';
 import type { SetupHouseholdInput } from '../features/household/householdService';
+import { MasterKeyLockedError } from '../features/receipts/receiptService';
 import type { VisibleTransaction } from '../features/transactions/transactionRepository';
 import type { TransactionFilters } from '../features/transactions/transactionService';
 import {
@@ -45,15 +46,18 @@ export function App({ servicesFactory = createBrowserAppServices }: AppProps) {
   const [categories, setCategories] = useState<Category[]>([]);
   const [transactions, setTransactions] = useState<VisibleTransaction[]>([]);
   const [txFilters, setTxFilters] = useState<TransactionFilters>({});
+  const [masterKeyUnlocked, setMasterKeyUnlocked] = useState(true);
   const [loading, setLoading] = useState(true);
 
   const loadBaseState = useCallback(async (svc: AppServices) => {
-    const [loadedHousehold, loadedMembers] = await Promise.all([
+    const [loadedHousehold, loadedMembers, unlocked] = await Promise.all([
       svc.householdService.getHousehold(),
       svc.memberService.listActiveMembers(),
+      svc.householdService.hasUnlockedMasterKey(),
     ]);
     setHousehold(loadedHousehold);
     setMembers(loadedMembers);
+    setMasterKeyUnlocked(loadedHousehold ? unlocked : true);
   }, []);
 
   const loadUserScopedData = useCallback(
@@ -133,6 +137,7 @@ export function App({ servicesFactory = createBrowserAppServices }: AppProps) {
     const result = await services.householdService.setupHousehold(input);
     setHousehold(result.household);
     setMembers([result.firstMember]);
+    setMasterKeyUnlocked(true);
     setTxFilters({});
     await loadUserScopedData(services, result.household.id, result.firstMember.id, {});
     setActiveUser(result.firstMember);
@@ -295,12 +300,80 @@ export function App({ servicesFactory = createBrowserAppServices }: AppProps) {
 
   async function handleCreateTransaction(payload: CreateTransactionFormPayload) {
     if (!services || !household || !activeUser) return;
-    await services.transactionService.createTransaction({
+    const { receiptFile, ...txPayload } = payload;
+    const created = await services.transactionService.createTransaction({
       householdId: household.id,
       actorUserId: activeUser.id,
-      ...payload,
+      ...txPayload,
     });
+    try {
+      if (receiptFile) {
+        await services.receiptService.attachReceipt({
+          transactionId: created.id,
+          actorUserId: activeUser.id,
+          file: receiptFile,
+        });
+      }
+    } catch (err) {
+      if (err instanceof MasterKeyLockedError) {
+        setMasterKeyUnlocked(false);
+      }
+      await refreshAccountsAndLedger();
+      throw err;
+    }
     await refreshAccountsAndLedger();
+  }
+
+  async function handleAttachReceipt(transactionId: string, file: File) {
+    if (!services || !activeUser) return;
+    try {
+      await services.receiptService.attachReceipt({
+        transactionId,
+        actorUserId: activeUser.id,
+        file,
+      });
+    } catch (err) {
+      if (err instanceof MasterKeyLockedError) {
+        setMasterKeyUnlocked(false);
+      }
+      throw err;
+    }
+    await refreshAccountsAndLedger();
+  }
+
+  const handleLoadReceipt = useCallback(
+    async (receiptId: string) => {
+      if (!services || !activeUser) {
+        throw new Error('No hay sesión activa.');
+      }
+      try {
+        return await services.receiptService.getReceiptImage(
+          receiptId,
+          activeUser.id,
+        );
+      } catch (err) {
+        if (err instanceof MasterKeyLockedError) {
+          setMasterKeyUnlocked(false);
+        }
+        throw err;
+      }
+    },
+    [services, activeUser],
+  );
+
+  async function handleDeleteReceipt(receiptId: string) {
+    if (!services || !activeUser) return;
+    await services.receiptService.deleteReceipt(receiptId, activeUser.id);
+    await refreshAccountsAndLedger();
+  }
+
+  async function handleUnlockMasterKey(passphrase: string): Promise<boolean> {
+    if (!services) return false;
+    const unlocked = await services.householdService.unlockMasterKey(passphrase);
+    if (unlocked) {
+      setMasterKeyUnlocked(true);
+    }
+    return unlocked;
   }
 
   async function handleUpdateTransaction(payload: UpdateTransactionFormPayload) {
@@ -436,10 +509,15 @@ export function App({ servicesFactory = createBrowserAppServices }: AppProps) {
             categories={categories}
             transactions={transactions}
             filters={txFilters}
+            masterKeyUnlocked={masterKeyUnlocked}
+            onUnlockMasterKey={handleUnlockMasterKey}
             onFiltersChange={handleFiltersChange}
             onCreateTransaction={handleCreateTransaction}
             onUpdateTransaction={handleUpdateTransaction}
             onDeleteTransaction={handleDeleteTransaction}
+            onAttachReceipt={handleAttachReceipt}
+            onLoadReceipt={handleLoadReceipt}
+            onDeleteReceipt={handleDeleteReceipt}
           />
         )}
 
