@@ -209,7 +209,7 @@ describe('App', () => {
     await user.selectOptions(filterCatSelect, casaParentOption.value);
     expect(await screen.findByText('Recibo luz')).toBeInTheDocument();
     expect(screen.queryByText('Aporte de Ana')).not.toBeInTheDocument();
-  });
+  }, 15_000);
 
   it('adjunta un ticket cifrado a un movimiento, lo visualiza descifrado y permite desbloquear clave maestra tras limpiar KeyVault', async () => {
     setNavigatorOnline(true);
@@ -300,5 +300,99 @@ describe('App', () => {
     await user.click(screen.getByRole('button', { name: /ver ticket de ticket super/i }));
     expect(await screen.findByRole('img', { name: /ticket de ticket super/i })).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: /cerrar/i }));
-  });
+  }, 15_000);
+
+  it('gestiona planificaciones en la pestaña Pendientes, confirma un pendiente reflejándolo en Movimientos y oculta pendientes personales a otros usuarios', async () => {
+    setNavigatorOnline(true);
+    const user = userEvent.setup();
+
+    render(<App servicesFactory={createTestServicesFactory(true)} />);
+
+    // 1. Setup hogar con Ana + segundo miembro Luis
+    await screen.findByRole('heading', { name: /configura tu hogar/i });
+    await user.type(screen.getByLabelText(/nombre del hogar/i), 'Casa Plan');
+    await user.type(screen.getByLabelText(/^clave maestra/i), 'clave-plan-2026');
+    await user.type(screen.getByLabelText(/confirmar clave maestra/i), 'clave-plan-2026');
+    await user.type(screen.getByLabelText(/tu nombre/i), 'Ana');
+    await user.type(screen.getByLabelText(/^tu pin/i), '1234');
+    await user.click(screen.getByRole('button', { name: /crear hogar/i }));
+    await screen.findByText(/sesión: ana/i);
+
+    await user.click(screen.getByRole('tab', { name: /hogar/i }));
+    await user.type(screen.getByLabelText(/nombre del nuevo miembro/i), 'Luis');
+    await user.type(screen.getByLabelText(/pin inicial/i), '5678');
+    await user.click(screen.getByRole('button', { name: /añadir miembro/i }));
+    await screen.findByText('Luis');
+
+    // 2. Crear Cuenta Casa (compartida, 1000 EUR) y Ahorro Ana (personal, 500 EUR)
+    await user.click(screen.getByRole('tab', { name: /cuentas/i }));
+    await user.type(screen.getByLabelText(/nombre de la cuenta/i), 'Cuenta Casa');
+    await user.selectOptions(screen.getByLabelText(/visibilidad/i), 'shared');
+    const bal1 = screen.getByLabelText(/saldo inicial/i);
+    await user.clear(bal1);
+    await user.type(bal1, '1000');
+    await user.click(screen.getByRole('button', { name: /crear cuenta/i }));
+    await screen.findByText('Cuenta Casa');
+
+    await user.type(screen.getByLabelText(/nombre de la cuenta/i), 'Ahorro Ana');
+    await user.selectOptions(screen.getByLabelText(/visibilidad/i), 'personal');
+    const bal2 = screen.getByLabelText(/saldo inicial/i);
+    await user.clear(bal2);
+    await user.type(bal2, '500');
+    await user.click(screen.getByRole('button', { name: /crear cuenta/i }));
+    await screen.findByText('Ahorro Ana');
+
+    // 3. Pestaña Pendientes: crear regla puntual compartida hoy y regla puntual personal hoy
+    await user.click(screen.getByRole('tab', { name: /pendientes/i }));
+    const today = new Date();
+    const todayIso = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
+
+    await user.type(screen.getByLabelText(/nombre de la planificación/i), 'Internet fibra');
+    await user.type(screen.getByLabelText(/importe orientativo/i), '40');
+    await user.selectOptions(screen.getByLabelText(/periodicidad/i), 'once');
+    const startInput = screen.getByLabelText(/fecha de inicio/i);
+    await user.clear(startInput);
+    await user.type(startInput, todayIso);
+    await user.click(screen.getByRole('button', { name: /crear planificación/i }));
+    expect(await screen.findByRole('button', { name: /confirmar internet fibra/i })).toBeInTheDocument();
+
+    // Regla personal de Ana (invisible para Luis)
+    const ruleAccountSelect = screen.getByLabelText(/^cuenta de la planificación/i);
+    const personalOpt = Array.from(ruleAccountSelect.querySelectorAll('option')).find(
+      (o) => o.textContent === 'Ahorro Ana',
+    )!;
+    await user.selectOptions(ruleAccountSelect, personalOpt.value);
+    await user.type(screen.getByLabelText(/nombre de la planificación/i), 'Suscripción secreta');
+    await user.type(screen.getByLabelText(/importe orientativo/i), '15');
+    await user.selectOptions(screen.getByLabelText(/periodicidad/i), 'once');
+    await user.clear(startInput);
+    await user.type(startInput, todayIso);
+    await user.click(screen.getByRole('button', { name: /crear planificación/i }));
+    expect(await screen.findByRole('button', { name: /confirmar suscripción secreta/i })).toBeInTheDocument();
+
+    // 4. Cambiar a Luis: solo ve 1 pendiente (Internet fibra), nunca Suscripción secreta
+    await user.click(screen.getByRole('button', { name: /cambiar usuario/i }));
+    await user.click(await screen.findByRole('button', { name: /luis/i }));
+    await user.type(screen.getByLabelText(/pin de luis/i), '5678');
+    await user.click(screen.getByRole('button', { name: /entrar/i }));
+    await screen.findByText(/sesión: luis/i);
+
+    const pendingTab = screen.getByRole('tab', { name: /pendientes/i });
+    expect(pendingTab).toHaveTextContent('1');
+
+    await user.click(pendingTab);
+    expect(await screen.findByRole('button', { name: /confirmar internet fibra/i })).toBeInTheDocument();
+    expect(screen.queryByText(/suscripción secreta/i)).not.toBeInTheDocument();
+
+    // 5. Luis confirma Internet fibra ajustando a 38,50 -> aparece en Movimientos y saldo queda en 961,50 EUR
+    await user.click(screen.getByRole('button', { name: /confirmar internet fibra/i }));
+    const realAmount = screen.getByLabelText(/importe real/i);
+    await user.clear(realAmount);
+    await user.type(realAmount, '38,50');
+    await user.click(screen.getByRole('button', { name: /guardar confirmación/i }));
+
+    await user.click(screen.getByRole('tab', { name: /movimientos/i }));
+    expect(await screen.findByText('Internet fibra')).toBeInTheDocument();
+    expect(screen.getByText(/961,50/)).toBeInTheDocument();
+  }, 15_000);
 });

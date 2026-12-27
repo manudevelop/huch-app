@@ -1,0 +1,199 @@
+import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { describe, expect, it, vi } from 'vitest';
+import type { Account } from '../accounts/accountRepository';
+import type { Category } from '../categories/categoryRepository';
+import type { VisibleScheduledRule } from './scheduledRepository';
+import type { PendingOccurrence } from './scheduledService';
+import { ScheduledPanel } from './ScheduledPanel';
+
+const accounts: Account[] = [
+  {
+    id: 'acc-shared',
+    householdId: 'hh-1',
+    name: 'Cuenta Casa',
+    type: 'checking',
+    visibility: 'shared',
+    ownerUserId: null,
+    initialBalanceCents: 100_000,
+    isArchived: false,
+    revision: 1,
+    createdAt: '2026-01-01T00:00:00Z',
+    updatedAt: '2026-01-01T00:00:00Z',
+  },
+];
+
+const categories: Category[] = [
+  {
+    id: 'cat-casa',
+    householdId: 'hh-1',
+    parentId: null,
+    name: 'Casa',
+    kind: 'expense',
+    isArchived: false,
+    revision: 1,
+    createdAt: '2026-01-01T00:00:00Z',
+    updatedAt: '2026-01-01T00:00:00Z',
+  },
+  {
+    id: 'cat-luz',
+    householdId: 'hh-1',
+    parentId: 'cat-casa',
+    name: 'Electricidad',
+    kind: 'expense',
+    isArchived: false,
+    revision: 1,
+    createdAt: '2026-01-01T00:00:01Z',
+    updatedAt: '2026-01-01T00:00:01Z',
+  },
+];
+
+const rules: VisibleScheduledRule[] = [
+  {
+    id: 'rule-1',
+    householdId: 'hh-1',
+    type: 'expense',
+    accountId: 'acc-shared',
+    accountName: 'Cuenta Casa',
+    accountVisibility: 'shared',
+    accountIsArchived: false,
+    categoryId: 'cat-luz',
+    categoryName: 'Electricidad',
+    parentCategoryName: 'Casa',
+    name: 'Factura luz',
+    expectedAmountCents: 7000,
+    recurrence: 'monthly',
+    customIntervalValue: null,
+    customIntervalUnit: null,
+    startDate: '2027-01-05',
+    endDate: null,
+    dateWindowDays: 4,
+    businessDayRule: 'next',
+    description: 'Compañía eléctrica',
+    isActive: true,
+    revision: 1,
+  },
+];
+
+const pending: PendingOccurrence[] = [
+  {
+    occurrenceId: '11111111-1111-5111-8111-111111111111',
+    scheduledRuleId: 'rule-1',
+    occurrenceKey: '2027-01-05',
+    expectedDate: '2027-01-05',
+    expectedEndDate: '2027-01-09',
+    isOverdue: true,
+    type: 'expense',
+    accountId: 'acc-shared',
+    accountName: 'Cuenta Casa',
+    accountVisibility: 'shared',
+    categoryId: 'cat-luz',
+    categoryName: 'Electricidad',
+    parentCategoryName: 'Casa',
+    name: 'Factura luz',
+    expectedAmountCents: 7000,
+    description: 'Compañía eléctrica',
+  },
+];
+
+describe('ScheduledPanel', () => {
+  it('muestra pendientes con Vencido y rango, permite confirmar con importe/fecha/ticket u omitir, y gestionar reglas incluyendo custom', async () => {
+    const user = userEvent.setup();
+    const onHorizonDaysChange = vi.fn();
+    const onCreateRule = vi.fn().mockResolvedValue(undefined);
+    const onUpdateRule = vi.fn().mockResolvedValue(undefined);
+    const onToggleRuleActive = vi.fn().mockResolvedValue(undefined);
+    const onDeleteRule = vi.fn().mockResolvedValue(undefined);
+    const onConfirmOccurrence = vi.fn().mockResolvedValue(undefined);
+    const onSkipOccurrence = vi.fn().mockResolvedValue(undefined);
+
+    render(
+      <ScheduledPanel
+        currency="EUR"
+        accounts={accounts}
+        categories={categories}
+        rules={rules}
+        pending={pending}
+        horizonDays={30}
+        onHorizonDaysChange={onHorizonDaysChange}
+        onCreateRule={onCreateRule}
+        onUpdateRule={onUpdateRule}
+        onToggleRuleActive={onToggleRuleActive}
+        onDeleteRule={onDeleteRule}
+        onConfirmOccurrence={onConfirmOccurrence}
+        onSkipOccurrence={onSkipOccurrence}
+      />,
+    );
+
+    // Indicador Vencido y rango orientativo
+    expect(screen.getByText(/^vencido$/i)).toBeInTheDocument();
+    expect(screen.getByText(/2027-01-05 → 2027-01-09/)).toBeInTheDocument();
+
+    // Cambio de horizonte
+    await user.selectOptions(screen.getByLabelText(/horizonte/i), '90');
+    expect(onHorizonDaysChange).toHaveBeenCalledWith(90);
+
+    // Confirmación inline ajustando importe, fecha, descripción y ticket
+    await user.click(screen.getByRole('button', { name: /confirmar factura luz/i }));
+    const confirmAmount = screen.getByLabelText(/importe real/i);
+    await user.clear(confirmAmount);
+    await user.type(confirmAmount, '64,30');
+    const confirmDate = screen.getByLabelText(/fecha real/i);
+    await user.clear(confirmDate);
+    await user.type(confirmDate, '2027-01-07');
+    const ticketFile = new File([new Uint8Array([1, 2, 3])], 'luz.jpg', {
+      type: 'image/jpeg',
+    });
+    const confirmFileInput = screen.getByLabelText(/elegir ticket al confirmar/i);
+    await user.upload(confirmFileInput, ticketFile);
+    await user.click(screen.getByRole('button', { name: /guardar confirmación/i }));
+
+    expect(onConfirmOccurrence).toHaveBeenCalledWith({
+      scheduledRuleId: 'rule-1',
+      occurrenceKey: '2027-01-05',
+      amountCents: 6430,
+      transactionDate: '2027-01-07',
+      description: 'Compañía eléctrica',
+      receiptFile: ticketFile,
+    });
+
+    // Omitir pendiente
+    await user.click(screen.getByRole('button', { name: /omitir factura luz/i }));
+    expect(onSkipOccurrence).toHaveBeenCalledWith('rule-1', '2027-01-05');
+
+    // Crear nueva regla personalizada con días hábiles
+    await user.type(screen.getByLabelText(/nombre de la planificación/i), 'Revisión caldera');
+    await user.type(screen.getByLabelText(/importe orientativo/i), '120');
+    await user.selectOptions(screen.getByLabelText(/periodicidad/i), 'custom');
+    await user.clear(screen.getByLabelText(/cada cuántos/i));
+    await user.type(screen.getByLabelText(/cada cuántos/i), '6');
+    await user.selectOptions(screen.getByLabelText(/unidad personalizada/i), 'months');
+    const startInput = screen.getByLabelText(/fecha de inicio/i);
+    await user.clear(startInput);
+    await user.type(startInput, '2027-02-01');
+    await user.clear(screen.getByLabelText(/ventana orientativa/i));
+    await user.type(screen.getByLabelText(/ventana orientativa/i), '3');
+    await user.selectOptions(screen.getByLabelText(/días hábiles/i), 'previous');
+    await user.click(screen.getByRole('button', { name: /crear planificación/i }));
+
+    expect(onCreateRule).toHaveBeenCalledWith(
+      expect.objectContaining({
+        name: 'Revisión caldera',
+        expectedAmountCents: 12_000,
+        recurrence: 'custom',
+        customIntervalValue: 6,
+        customIntervalUnit: 'months',
+        startDate: '2027-02-01',
+        dateWindowDays: 3,
+        businessDayRule: 'previous',
+      }),
+    );
+
+    // Pausar y eliminar regla existente
+    await user.click(screen.getByRole('button', { name: /pausar factura luz/i }));
+    expect(onToggleRuleActive).toHaveBeenCalledWith('rule-1', false);
+
+    await user.click(screen.getByRole('button', { name: /eliminar planificación factura luz/i }));
+    expect(onDeleteRule).toHaveBeenCalledWith('rule-1');
+  });
+});
