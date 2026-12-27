@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { pwaOptions } from './pwaConfig';
+import { createPwaOptions, pwaOptions } from './pwaConfig';
 
 const projectRoot = resolve(__dirname, '../..');
 
@@ -31,6 +31,22 @@ describe('PWA y configuración de Cloudflare Pages', () => {
       const iconPath = resolve(projectRoot, 'public', icon.src.replace(/^\//, ''));
       expect(existsSync(iconPath), `Falta el icono ${icon.src} en public/`).toBe(true);
     }
+  });
+
+  it('adapta rutas del manifiesto y fallback cuando se despliega bajo una subruta (GitHub Pages)', () => {
+    const pagesOptions = createPwaOptions('huch-app');
+    const manifest = pagesOptions.manifest;
+    if (!manifest || typeof manifest === 'boolean') {
+      throw new Error('Se esperaba un objeto manifest configurado');
+    }
+
+    expect(manifest.start_url).toBe('/huch-app/');
+    expect(manifest.scope).toBe('/huch-app/');
+    expect(manifest.icons?.map((icon) => icon.src)).toEqual([
+      '/huch-app/icons/icon-192.png',
+      '/huch-app/icons/icon-512.png',
+    ]);
+    expect(pagesOptions.workbox?.navigateFallback).toBe('/huch-app/index.html');
   });
 
   it('precachea activos estáticos incluyendo wasm para futuros slices offline', () => {
