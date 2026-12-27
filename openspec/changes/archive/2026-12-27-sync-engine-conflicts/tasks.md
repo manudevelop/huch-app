@@ -47,7 +47,7 @@
 ## 8. Validación final y Pull Request
 
 - [x] 8.1 Ejecutar en `.worktrees/slice7`: `npm run typecheck`, `npm test`, `npm run build` y `openspec validate sync-engine-conflicts --strict`, verificando 0 errores.
-- [ ] 8.2 Hacer commit en `feature/sync-engine-conflicts`, subir al remoto y abrir la Pull Request hacia `develop` (`Closes #<issue>`) confirmando GitHub Actions CI en verde.
+- [x] 8.2 Hacer commit en `feature/sync-engine-conflicts`, subir al remoto y abrir la Pull Request hacia `develop` (`Closes #<issue>`) confirmando GitHub Actions CI en verde.
 
 ## Workflow follow-up
 
