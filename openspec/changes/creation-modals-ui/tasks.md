@@ -29,7 +29,7 @@
 
 ## 6. Entrega por Pull Request y CI
 
-- [ ] 6.1 Hacer commit de los cambios en `feature/creation-modals-ui`, subir la rama al remoto y abrir la Pull Request hacia `develop` vinculada con `Closes #<issue>` esperando confirmación verde en GitHub Actions CI.
+- [x] 6.1 Hacer commit de los cambios en `feature/creation-modals-ui`, subir la rama al remoto y abrir la Pull Request hacia `develop` vinculada con `Closes #<issue>` esperando confirmación verde en GitHub Actions CI.
 
 ## Workflow follow-up
 
