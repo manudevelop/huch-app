@@ -61,6 +61,7 @@ npm run preview
 | 4 | `receipt-attachments` | Completado | Fotos de tickets (cámara/archivo), compresión en cliente y cifrado local |
 | 5 | `scheduled-and-pending` | Completado | Planificados (rangos, días hábiles, periodos), zona de Pendientes y GUID determinista `UUIDv5` |
 | 6 | `budgets-tracking` | Completado | Presupuestos multicuentas/multicategorías (herencia padre -> subcategorías) y seguimiento |
+| UI | `creation-modals-ui` | Completado | Creación de registros en diálogo modal accesible con botón contextual y FAB móvil en las 6 pestañas |
 | 7 | `encrypted-drive-sync` | Pendiente | `StorageProvider`, Google Drive + OAuth en Cloudflare Functions, deltas cifrados y resolución de conflictos |
 
 ## Flujo de trabajo (Git Flow + OpenSpec)
