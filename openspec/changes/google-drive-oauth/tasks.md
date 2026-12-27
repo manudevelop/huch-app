@@ -37,7 +37,7 @@
 
 - [x] 7.1 Crear `.env.example` y documentar en `README.md` la configuración de Google Cloud OAuth (modo Testing para hogar privado), variables de Cloudflare Pages (`VITE_GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`) y cómo compartir la carpeta del hogar.
 - [x] 7.2 Ejecutar en `.worktrees/slice7`: `npm run typecheck`, `npm test`, `npm run build` y `openspec validate google-drive-oauth --strict`, verificando 0 errores.
-- [ ] 7.3 Hacer commit en `feature/google-drive-oauth`, subir al remoto y abrir la Pull Request hacia `develop` (`Closes #<issue>`) confirmando GitHub Actions CI en verde.
+- [x] 7.3 Hacer commit en `feature/google-drive-oauth`, subir al remoto y abrir la Pull Request hacia `develop` (`Closes #<issue>`) confirmando GitHub Actions CI en verde.
 
 ## Workflow follow-up
 
