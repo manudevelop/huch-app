@@ -3,9 +3,9 @@
     <clipPath id="huchapp-coin-slot-clip">
       <polygon points="220,90 380,90 380,170 344,187 262,226 220,246" />
     </clipPath>
-    <linearGradient id="huchapp-roof-grad" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#22c7b4" />
-      <stop offset="100%" stop-color="#14b8a6" />
+    <linearGradient id="huchapp-roof-grad" x1="10%" y1="0%" x2="90%" y2="100%">
+      <stop offset="0%" stop-color="#1cc0ae" />
+      <stop offset="100%" stop-color="#14b2a0" />
     </linearGradient>
     <linearGradient id="huchapp-coin-face" x1="20%" y1="10%" x2="85%" y2="90%">
       <stop offset="0%" stop-color="#fdd552" />
@@ -18,40 +18,50 @@
   <rect width="512" height="512" rx="112" fill="#0f766e" />
 
   <!-- Pared lateral derecha (menta suave) -->
-  <polygon points="255,310 392,240 392,341 255,418" fill="#cef9ef" />
-  <!-- Sombra suave del alero sobre pared derecha -->
-  <polygon points="255,310 392,240 392,262 255,332" fill="#a7e9dc" />
+  <polygon points="255,308 392,238 392,341 255,418" fill="#cef9ef" />
+  <!-- Sombra del alero sobre pared derecha -->
+  <polygon points="255,308 392,238 392,262 255,332" fill="#9fe3d6" />
 
-  <!-- Pared frontal izquierda (blanco puro) -->
-  <polygon points="119,224 179,192 255,310 255,418 119,341" fill="#ffffff" />
-  <!-- Sombra suave del alero sobre pared frontal -->
-  <polygon points="119,224 179,192 179,212 119,242" fill="#cef9ef" />
-
-  <!-- Puerta en arco redondeado (profundidad + abertura teal) -->
+  <!-- Pared frontal izquierda (blanco puro) con el hueco de la puerta recortado -->
   <path
-    d="M158,363 L158,313 C158,287 180,282 194,298 C199,304 202,313 202,324 L202,388 L166,368 L166,362 Z"
-    fill="#9cdcd3"
+    d="M119,222 L179,193 L255,308 L255,418 L203,389 L203,326 C203,305 186,288 171,288 C163,288 158,296 158,309 L158,363 L119,341 Z"
+    fill="#ffffff"
   />
+  <!-- Sombra en chevron del alero sobre la pared frontal blanca -->
+  <polygon
+    points="119,222 179,193 255,308 255,326 179,211 119,240"
+    fill="#cef9ef"
+  />
+
+  <!-- Bisel interior izquierdo de la puerta (grosor de pared en perspectiva isométrica) -->
   <path
-    d="M166,368 L166,317 C166,294 185,292 196,307 C200,313 202,321 202,329 L202,388 Z"
+    d="M158,363 L166,359 L166,311 C166,298 168,291 173,288 C164,288 158,296 158,309 Z"
+    fill="#a3dfd5"
+  />
+  <!-- Interior teal de la puerta (retranqueado respecto al borde inferior de la fachada) -->
+  <path
+    d="M166,359 L203,380 L203,326 C203,305 186,288 173,288 C168,291 166,298 166,311 Z"
     fill="#18b5a2"
   />
 
-  <!-- Alero izquierdo del tejado -->
-  <polygon points="89,219 179,175 186,189 96,233" fill="#19b6a3" />
-  <polygon points="89,219 179,175 179,183 93,225" fill="#149689" />
+  <!-- Plano superior trasero izquierdo del tejado (perspectiva hasta la cumbrera trasera) -->
+  <polygon points="89,219 329,92 179,175" fill="#138e81" />
 
-  <!-- Canto inferior del tejado (grosor del alero) -->
-  <polygon points="266,317 418,231 422,223 270,309" fill="#118f82" />
-  <!-- Canto frontal izquierdo del alero -->
-  <polygon points="179,175 270,309 266,317 175,184" fill="#149e90" />
+  <!-- Canto/alero frontal en chevron (izquierda -> cumbrera -> frente derecha) -->
+  <polygon
+    points="89,219 179,175 270,309 265,317 179,193 96,233"
+    fill="#19b6a3"
+  />
+
+  <!-- Canto inferior derecho del alero -->
+  <polygon points="265,317 418,231 422,223 270,309" fill="#118b7e" />
 
   <!-- Cubierta principal del tejado -->
   <polygon points="179,175 329,92 422,223 270,309" fill="url(#huchapp-roof-grad)" />
 
-  <!-- Brillo geométrico en cumbrera y arista frontal -->
-  <polygon points="179,175 329,92 336,102 186,185" fill="#6ee7d8" opacity="0.85" />
-  <polygon points="179,175 186,185 274,303 270,309" fill="#6ee7d8" opacity="0.65" />
+  <!-- Bisel luminoso de la cumbrera y arista frontal del tejado -->
+  <polygon points="179,175 329,92 336,102 188,184" fill="#6ee7d8" opacity="0.88" />
+  <polygon points="179,175 188,184 275,303 270,309" fill="#6ee7d8" opacity="0.72" />
 
   <!-- Ranura de la hucha en la cubierta -->
   <line
@@ -116,15 +126,4 @@
       stroke-width="3"
     />
   </g>
-
-  <!-- Labio frontal de la ranura para reforzar que la moneda entra dentro -->
-  <line
-    x1="263"
-    y1="228"
-    x2="344"
-    y2="189"
-    stroke="#0c4d4a"
-    stroke-width="3.5"
-    stroke-linecap="round"
-  />
 </svg>
