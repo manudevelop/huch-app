@@ -99,6 +99,10 @@ describe('PWA y configuración de Cloudflare Pages', () => {
     expect(cssContent).toContain('--color-brand-accent: #14b8a6');
     expect(cssContent).toContain('--color-brand-coin: #fbbf24');
 
+    const faviconContent = readFileSync(faviconPath, 'utf-8');
+    expect(faviconContent).toContain('<svg');
+    expect(faviconContent).not.toContain('<image');
+
     const pngSignature = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
     expect(readFileSync(icon192Path).subarray(0, 8).equals(pngSignature)).toBe(true);
     expect(readFileSync(icon512Path).subarray(0, 8).equals(pngSignature)).toBe(true);
