@@ -82,4 +82,29 @@ describe('PWA y configuración de Cloudflare Pages', () => {
     expect(wranglerConfig.assets?.not_found_handling).toBe('single-page-application');
     expect(wranglerConfig.assets?.run_worker_first).toContain('/api/*');
   });
+
+  it('consolida los tokens de estilo, la guía de diseño y los activos oficiales del icono', () => {
+    const cssPath = resolve(projectRoot, 'src/index.css');
+    const designSystemPath = resolve(projectRoot, 'docs/design-system.md');
+    const faviconPath = resolve(projectRoot, 'public/favicon.svg');
+    const icon192Path = resolve(projectRoot, 'public/icons/icon-192.png');
+    const icon512Path = resolve(projectRoot, 'public/icons/icon-512.png');
+
+    expect(existsSync(cssPath)).toBe(true);
+    expect(existsSync(designSystemPath)).toBe(true);
+    expect(existsSync(faviconPath)).toBe(true);
+
+    const cssContent = readFileSync(cssPath, 'utf-8');
+    expect(cssContent).toContain('--color-brand-primary: #0f766e');
+    expect(cssContent).toContain('--color-brand-accent: #14b8a6');
+    expect(cssContent).toContain('--color-brand-coin: #fbbf24');
+
+    const faviconContent = readFileSync(faviconPath, 'utf-8');
+    expect(faviconContent).toContain('<svg');
+    expect(faviconContent).not.toContain('<image');
+
+    const pngSignature = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+    expect(readFileSync(icon192Path).subarray(0, 8).equals(pngSignature)).toBe(true);
+    expect(readFileSync(icon512Path).subarray(0, 8).equals(pngSignature)).toBe(true);
+  });
 });

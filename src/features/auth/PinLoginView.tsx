@@ -54,12 +54,24 @@ export function PinLoginView({
 
   return (
     <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-      <h2 className="text-lg font-semibold text-slate-900">
-        ¿Quién entra en {householdName}?
-      </h2>
-      <p className="mt-1 text-sm text-slate-600">
-        Elige tu perfil e introduce tu PIN para desbloquear tu sesión.
-      </p>
+      <div className="flex items-center gap-3.5">
+        <img
+          src={`${import.meta.env.BASE_URL}icons/icon-192.png`}
+          alt=""
+          aria-hidden="true"
+          width={48}
+          height={48}
+          className="h-12 w-12 shrink-0 rounded-xl object-cover shadow-xs ring-1 ring-black/5"
+        />
+        <div className="min-w-0">
+          <h2 className="text-lg font-semibold text-slate-900">
+            ¿Quién entra en {householdName}?
+          </h2>
+          <p className="mt-1 text-sm text-slate-600">
+            Elige tu perfil e introduce tu PIN para desbloquear tu sesión.
+          </p>
+        </div>
+      </div>
 
       <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-3">
         {activeMembers.map((member) => {
