@@ -18,9 +18,9 @@
   <rect width="512" height="512" rx="112" fill="#0f766e" />
 
   <!-- Pared lateral derecha (menta suave) -->
-  <polygon points="255,308 392,238 392,341 255,418" fill="#cef9ef" />
-  <!-- Sombra del alero sobre pared derecha -->
-  <polygon points="255,308 392,238 392,262 255,332" fill="#9fe3d6" />
+  <polygon points="255,308 392,232 392,341 255,418" fill="#cef9ef" />
+  <!-- Sombra del alero sobre pared derecha (paralela exacta al alero y a la base) -->
+  <polygon points="255,308 392,232 392,261 255,339" fill="#a8e8dc" />
 
   <!-- Pared frontal izquierda (blanco puro) con el hueco de la puerta recortado -->
   <path
@@ -49,19 +49,19 @@
 
   <!-- Canto/alero frontal en chevron (izquierda -> cumbrera -> frente derecha) -->
   <polygon
-    points="89,219 179,175 270,309 265,317 179,193 96,233"
+    points="89,219 179,175 272,306 267,314 179,193 96,233"
     fill="#19b6a3"
   />
 
-  <!-- Canto inferior derecho del alero -->
-  <polygon points="265,317 418,231 422,223 270,309" fill="#118b7e" />
+  <!-- Canto inferior derecho del alero (arista compartida exacta con cubierta y frente) -->
+  <polygon points="267,314 417,231 422,223 272,306" fill="#118b7e" />
 
-  <!-- Cubierta principal del tejado -->
-  <polygon points="179,175 329,92 422,223 270,309" fill="url(#huchapp-roof-grad)" />
+  <!-- Cubierta principal del tejado (paralelogramo isométrico exacto) -->
+  <polygon points="179,175 329,92 422,223 272,306" fill="url(#huchapp-roof-grad)" />
 
-  <!-- Bisel luminoso de la cumbrera y arista frontal del tejado -->
-  <polygon points="179,175 329,92 336,102 188,184" fill="#6ee7d8" opacity="0.88" />
-  <polygon points="179,175 188,184 275,303 270,309" fill="#6ee7d8" opacity="0.72" />
+  <!-- Bisel luminoso superior y arista frontal (exactamente alineados a los bordes del tejado) -->
+  <polygon points="179,175 329,92 337,103 187,186" fill="#6ee7d8" opacity="0.88" />
+  <polygon points="179,175 187,186 278,303 272,306" fill="#6ee7d8" opacity="0.72" />
 
   <!-- Ranura de la hucha en la cubierta -->
   <line
