@@ -1,8 +1,132 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <clipPath id="huchapp-coin-slot-clip">
+      <polygon points="220,90 380,90 380,170 344,187 262,226 220,246" />
+    </clipPath>
+    <linearGradient id="huchapp-roof-grad" x1="10%" y1="0%" x2="90%" y2="100%">
+      <stop offset="0%" stop-color="#1cc0ae" />
+      <stop offset="100%" stop-color="#14b2a0" />
+    </linearGradient>
+    <linearGradient id="huchapp-coin-face" x1="20%" y1="10%" x2="85%" y2="90%">
+      <stop offset="0%" stop-color="#fdd552" />
+      <stop offset="55%" stop-color="#fbbf24" />
+      <stop offset="100%" stop-color="#f59e0b" />
+    </linearGradient>
+  </defs>
+
+  <!-- Fondo teal HuchApp -->
   <rect width="512" height="512" rx="112" fill="#0f766e" />
-  <circle cx="256" cy="256" r="156" fill="#14b8a6" opacity="0.25" />
+
+  <!-- Pared lateral derecha (menta suave) -->
+  <polygon points="255,297 392,221 392,341 255,418" fill="#cef9ef" />
+  <!-- Sombra del alero sobre pared derecha (paralela exacta al alero y a la base) -->
+  <polygon points="255,297 392,221 392,261 255,337" fill="#a8e8dc" />
+
+  <!-- Pared frontal izquierda (blanco puro) alineada exactamente con la arista inferior del alero -->
   <path
-    d="M168 156h48v78h80v-78h48v200h-48v-80h-80v80h-48V156z"
-    fill="#f8fafc"
+    d="M119,222 L179,193 L255,297 L255,418 L203,389 L203,326 C203,305 186,288 171,288 C163,288 158,296 158,309 L158,363 L119,341 Z"
+    fill="#ffffff"
   />
+  <!-- Sombra en chevron del alero sobre la pared frontal blanca (colineal exacta con el alero) -->
+  <polygon
+    points="119,222 179,193 255,297 255,316 179,212 119,241"
+    fill="#cef9ef"
+  />
+
+  <!-- Bisel interior izquierdo de la puerta (grosor de pared en perspectiva isométrica) -->
+  <path
+    d="M158,363 L166,359 L166,311 C166,298 168,291 173,288 C164,288 158,296 158,309 Z"
+    fill="#a3dfd5"
+  />
+  <!-- Interior teal de la puerta (retranqueado respecto al borde inferior de la fachada) -->
+  <path
+    d="M166,359 L203,380 L203,326 C203,305 186,288 173,288 C168,291 166,298 166,311 Z"
+    fill="#18b5a2"
+  />
+
+  <!-- Plano superior trasero izquierdo del tejado (perspectiva hasta la cumbrera trasera) -->
+  <polygon points="89,219 329,92 179,175" fill="#138e81" />
+
+  <!-- Canto/alero frontal en chevron (izquierda -> cumbrera -> frente derecha) -->
+  <polygon
+    points="89,219 179,175 272,306 267,314 179,193 96,233"
+    fill="#19b6a3"
+  />
+
+  <!-- Canto inferior derecho del alero (arista compartida exacta con cubierta y frente) -->
+  <polygon points="267,314 417,231 422,223 272,306" fill="#118b7e" />
+
+  <!-- Cubierta principal del tejado (paralelogramo isométrico exacto) -->
+  <polygon points="179,175 329,92 422,223 272,306" fill="url(#huchapp-roof-grad)" />
+
+  <!-- Bisel luminoso continuo en L con inglete exacto (cumbrera + arista frontal) -->
+  <polygon
+    points="272,306 179,175 329,92 337,103 194,182 279,302"
+    fill="#6ee7d8"
+    opacity="0.82"
+  />
+
+  <!-- Ranura de la hucha en la cubierta -->
+  <line
+    x1="265"
+    y1="224"
+    x2="342"
+    y2="186"
+    stroke="#0c4d4a"
+    stroke-width="16"
+    stroke-linecap="round"
+  />
+  <line
+    x1="265"
+    y1="224"
+    x2="342"
+    y2="186"
+    stroke="#083836"
+    stroke-width="10"
+    stroke-linecap="round"
+  />
+
+  <!-- Moneda dorada entrando en perspectiva isométrica coherente -->
+  <g clip-path="url(#huchapp-coin-slot-clip)">
+    <!-- Canto 3D de la moneda -->
+    <ellipse
+      cx="295"
+      cy="191"
+      rx="26"
+      ry="41"
+      transform="rotate(26 295 191)"
+      fill="#d97706"
+    />
+    <!-- Cara frontal dorada -->
+    <ellipse
+      cx="304"
+      cy="195"
+      rx="26"
+      ry="41"
+      transform="rotate(26 304 195)"
+      fill="url(#huchapp-coin-face)"
+    />
+    <!-- Borde luminoso superior -->
+    <ellipse
+      cx="304"
+      cy="195"
+      rx="24"
+      ry="39"
+      transform="rotate(26 304 195)"
+      fill="none"
+      stroke="#fde68a"
+      stroke-width="2.5"
+    />
+    <!-- Aro interior grabado -->
+    <ellipse
+      cx="304"
+      cy="195"
+      rx="17"
+      ry="28"
+      transform="rotate(26 304 195)"
+      fill="none"
+      stroke="#e2a223"
+      stroke-width="3"
+    />
+  </g>
 </svg>
