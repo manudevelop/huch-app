@@ -18,18 +18,18 @@
   <rect width="512" height="512" rx="112" fill="#0f766e" />
 
   <!-- Pared lateral derecha (menta suave) -->
-  <polygon points="255,308 392,232 392,341 255,418" fill="#cef9ef" />
+  <polygon points="255,297 392,221 392,341 255,418" fill="#cef9ef" />
   <!-- Sombra del alero sobre pared derecha (paralela exacta al alero y a la base) -->
-  <polygon points="255,308 392,232 392,261 255,339" fill="#a8e8dc" />
+  <polygon points="255,297 392,221 392,261 255,337" fill="#a8e8dc" />
 
-  <!-- Pared frontal izquierda (blanco puro) con el hueco de la puerta recortado -->
+  <!-- Pared frontal izquierda (blanco puro) alineada exactamente con la arista inferior del alero -->
   <path
-    d="M119,222 L179,193 L255,308 L255,418 L203,389 L203,326 C203,305 186,288 171,288 C163,288 158,296 158,309 L158,363 L119,341 Z"
+    d="M119,222 L179,193 L255,297 L255,418 L203,389 L203,326 C203,305 186,288 171,288 C163,288 158,296 158,309 L158,363 L119,341 Z"
     fill="#ffffff"
   />
-  <!-- Sombra en chevron del alero sobre la pared frontal blanca -->
+  <!-- Sombra en chevron del alero sobre la pared frontal blanca (colineal exacta con el alero) -->
   <polygon
-    points="119,222 179,193 255,308 255,326 179,211 119,240"
+    points="119,222 179,193 255,297 255,316 179,212 119,241"
     fill="#cef9ef"
   />
 
@@ -59,9 +59,12 @@
   <!-- Cubierta principal del tejado (paralelogramo isométrico exacto) -->
   <polygon points="179,175 329,92 422,223 272,306" fill="url(#huchapp-roof-grad)" />
 
-  <!-- Bisel luminoso superior y arista frontal (exactamente alineados a los bordes del tejado) -->
-  <polygon points="179,175 329,92 337,103 187,186" fill="#6ee7d8" opacity="0.88" />
-  <polygon points="179,175 187,186 278,303 272,306" fill="#6ee7d8" opacity="0.72" />
+  <!-- Bisel luminoso continuo en L con inglete exacto (cumbrera + arista frontal) -->
+  <polygon
+    points="272,306 179,175 329,92 337,103 194,182 279,302"
+    fill="#6ee7d8"
+    opacity="0.82"
+  />
 
   <!-- Ranura de la hucha en la cubierta -->
   <line
