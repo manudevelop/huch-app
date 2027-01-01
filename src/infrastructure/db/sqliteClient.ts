@@ -1,3 +1,4 @@
+import { OPFS_LOCKED_ERROR_CODE, OpfsLockedError } from './opfsInit';
 import type { SqlExecutor, SqlParam, SqlTransaction } from './types';
 
 export type SqliteWorkerPayload =
@@ -10,7 +11,7 @@ export type SqliteWorkerRequest = SqliteWorkerPayload & { id: number };
 
 export type SqliteWorkerResponse =
   | { id: number; ok: true; result: unknown }
-  | { id: number; ok: false; error: string };
+  | { id: number; ok: false; error: string; code?: string };
 
 export interface WorkerLike {
   onmessage: ((event: MessageEvent<SqliteWorkerResponse>) => void) | null;
@@ -37,6 +38,7 @@ export async function createWorkerSqliteClient(
   const pending = new Map<number, PendingRequest>();
   let nextId = 1;
   let txQueue: Promise<unknown> = Promise.resolve();
+  let closePromise: Promise<void> | null = null;
 
   worker.onmessage = (event) => {
     const response = event.data;
@@ -47,6 +49,8 @@ export async function createWorkerSqliteClient(
     pending.delete(response.id);
     if (response.ok) {
       entry.resolve(response.result);
+    } else if (response.code === OPFS_LOCKED_ERROR_CODE) {
+      entry.reject(new OpfsLockedError(response.error));
     } else {
       entry.reject(new Error(response.error));
     }
@@ -73,7 +77,13 @@ export async function createWorkerSqliteClient(
     });
   }
 
-  const initResult = await send<{ persistent: boolean }>({ type: 'init' });
+  let initResult: { persistent: boolean };
+  try {
+    initResult = await send<{ persistent: boolean }>({ type: 'init' });
+  } catch (error) {
+    worker.terminate();
+    throw error;
+  }
 
   const txHandle: SqlTransaction = {
     async exec(sql, params) {
@@ -108,11 +118,17 @@ export async function createWorkerSqliteClient(
       return run;
     },
     async close() {
-      try {
-        await send<void>({ type: 'close' });
-      } finally {
-        worker.terminate();
+      if (closePromise) {
+        return closePromise;
       }
+      closePromise = (async () => {
+        try {
+          await send<void>({ type: 'close' });
+        } finally {
+          worker.terminate();
+        }
+      })();
+      return closePromise;
     },
   };
 }

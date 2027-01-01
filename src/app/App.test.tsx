@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { blobToUint8Array } from '../features/receipts/imageCompressor';
 import { createMemoryKeyVault } from '../infrastructure/crypto/keyVault';
+import { OpfsLockedError } from '../infrastructure/db/opfsInit';
 import { createInMemorySqliteExecutor } from '../infrastructure/db/sqliteMemory';
 import type { SqlExecutor } from '../infrastructure/db/types';
 import { createMemoryDriveSessionStore } from '../features/sync/driveSessionStore';
@@ -859,6 +860,366 @@ describe('App', () => {
       await screen.findByRole('button', { name: /conectar google drive/i }),
     ).toBeInTheDocument();
     expect(screen.getByText(/sesión: luis/i)).toBeInTheDocument();
+  }, 15_000);
+
+  it('muestra aviso recuperable con botón Reintentar ante OPFS_LOCKED y cierra SQLite al dispararse pagehide', async () => {
+    setNavigatorOnline(true);
+    const user = userEvent.setup();
+
+    const rawDb = await createInMemorySqliteExecutor();
+    const closeSpy = vi.spyOn(rawDb, 'close');
+    const db: SqlExecutor = {
+      ...rawDb,
+      isPersistent: true,
+      close: async () => {
+        await closeSpy();
+      },
+    };
+    openDbs.push(db);
+    const svc = await createAppServices(db, {
+      cryptoConfig: FAST_CRYPTO,
+      keyVault: createMemoryKeyVault(),
+      blobStore: createMemoryReceiptBlobStore(),
+    });
+    await svc.householdService.setupHousehold({
+      householdName: 'Casa Persistida',
+      currency: 'EUR',
+      masterPassphrase: 'clave-persistida-2027',
+      masterPassphraseConfirm: 'clave-persistida-2027',
+      firstMemberName: 'Ana',
+      firstMemberPin: '1234',
+    });
+
+    let attempts = 0;
+    const factory = vi.fn(async () => {
+      attempts += 1;
+      if (attempts === 1) {
+        throw new OpfsLockedError();
+      }
+      return svc;
+    });
+
+    render(<App servicesFactory={factory} />);
+
+    // Primer arranque bloqueado: aviso claro sin perder datos y con botón Reintentar
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent(/otra pestaña o ventana/i);
+    const retryBtn = screen.getByRole('button', { name: /reintentar/i });
+    await user.click(retryBtn);
+
+    // Al reintentar, recupera el hogar existente (pantalla de PIN de Casa Persistida)
+    expect(
+      await screen.findByRole('heading', { name: /casa persistida/i }),
+    ).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: /ana/i })).toBeInTheDocument();
+
+    // Al salir de la página (pagehide), cierra SQLite ordenadamente
+    act(() => {
+      window.dispatchEvent(new Event('pagehide'));
+    });
+    expect(closeSpy).toHaveBeenCalledTimes(1);
+  });
+
+  it('construye primero la URL OAuth y cierra SQLite justo antes de redirigir a Google Drive', async () => {
+    setNavigatorOnline(true);
+    const user = userEvent.setup();
+    const events: string[] = [];
+
+    const rawDb = await createInMemorySqliteExecutor();
+    const db: SqlExecutor = {
+      ...rawDb,
+      isPersistent: true,
+      close: async () => {
+        events.push('db.close');
+        await rawDb.close();
+      },
+    };
+    openDbs.push(db);
+
+    const svc = await createAppServices(db, {
+      cryptoConfig: FAST_CRYPTO,
+      googleClientId: 'client-id-redirect-test',
+    });
+
+    const originalBuild = svc.cloudSync.buildConnectUrl.bind(svc.cloudSync);
+    vi.spyOn(svc.cloudSync, 'buildConnectUrl').mockImplementation(async (uri) => {
+      events.push('buildConnectUrl');
+      return originalBuild(uri);
+    });
+
+    const navigateSpy = vi.fn((url: string) => {
+      events.push(`navigate:${new URL(url).hostname}`);
+    });
+
+    render(
+      <App
+        servicesFactory={async () => svc}
+        navigateToUrl={navigateSpy}
+      />,
+    );
+
+    // Desde onboarding -> Unirme desde Google Drive -> Conectar Google Drive
+    await user.click(
+      await screen.findByRole('button', { name: /unirme desde google drive/i }),
+    );
+    await user.click(
+      screen.getByRole('button', { name: /conectar google drive/i }),
+    );
+
+    expect(navigateSpy).toHaveBeenCalledTimes(1);
+    expect(events).toEqual([
+      'buildConnectUrl',
+      'db.close',
+      'navigate:accounts.google.com',
+    ]);
+  });
+
+  it('no cierra SQLite si buildConnectUrl falla antes de redirigir a Google Drive', async () => {
+    setNavigatorOnline(true);
+    const user = userEvent.setup();
+
+    const rawDb = await createInMemorySqliteExecutor();
+    const closeSpy = vi.spyOn(rawDb, 'close');
+    const db: SqlExecutor = {
+      ...rawDb,
+      isPersistent: true,
+      close: async () => {
+        await closeSpy();
+      },
+    };
+    openDbs.push(db);
+
+    const svc = await createAppServices(db, {
+      cryptoConfig: FAST_CRYPTO,
+      googleClientId: 'client-id-fail-test',
+    });
+    vi.spyOn(svc.cloudSync, 'buildConnectUrl').mockRejectedValue(
+      new Error('Error construyendo URL OAuth'),
+    );
+    const navigateSpy = vi.fn();
+
+    render(
+      <App
+        servicesFactory={async () => svc}
+        navigateToUrl={navigateSpy}
+      />,
+    );
+
+    await user.click(
+      await screen.findByRole('button', { name: /unirme desde google drive/i }),
+    );
+    await user.click(
+      screen.getByRole('button', { name: /conectar google drive/i }),
+    );
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      /error construyendo url oauth/i,
+    );
+    expect(closeSpy).not.toHaveBeenCalled();
+    expect(navigateSpy).not.toHaveBeenCalled();
+  });
+
+  it('permite importar una copia .huchbackup al iniciar sin hogar y restaurar otra copia en cualquier momento desde Hogar', async () => {
+    setNavigatorOnline(true);
+    vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:backup-download');
+    vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {});
+    const user = userEvent.setup();
+
+    // 1. Generar dos copias reales desde dos hogares distintos
+    const dbOrigin1 = await createInMemorySqliteExecutor();
+    const dbOrigin2 = await createInMemorySqliteExecutor();
+    openDbs.push(dbOrigin1, dbOrigin2);
+
+    const svc1 = await createAppServices(dbOrigin1, { cryptoConfig: FAST_CRYPTO });
+    const { household: hh1, firstMember: ana } =
+      await svc1.householdService.setupHousehold({
+        householdName: 'Casa Backup Uno',
+        currency: 'EUR',
+        masterPassphrase: 'clave-backup-uno',
+        masterPassphraseConfirm: 'clave-backup-uno',
+        firstMemberName: 'Ana',
+        firstMemberPin: '1234',
+      });
+    await svc1.accountService.createAccount({
+      householdId: hh1.id,
+      creatorUserId: ana.id,
+      name: 'Cuenta Uno',
+      type: 'checking',
+      visibility: 'shared',
+      initialBalanceCents: 12_345,
+    });
+    const backup1 = await svc1.backupService.exportBackup();
+
+    const svc2 = await createAppServices(dbOrigin2, { cryptoConfig: FAST_CRYPTO });
+    const { household: hh2, firstMember: luis } =
+      await svc2.householdService.setupHousehold({
+        householdName: 'Casa Backup Dos',
+        currency: 'EUR',
+        masterPassphrase: 'clave-backup-dos',
+        masterPassphraseConfirm: 'clave-backup-dos',
+        firstMemberName: 'Luis',
+        firstMemberPin: '5678',
+      });
+    await svc2.accountService.createAccount({
+      householdId: hh2.id,
+      creatorUserId: luis.id,
+      name: 'Cuenta Dos',
+      type: 'checking',
+      visibility: 'shared',
+      initialBalanceCents: 98_765,
+    });
+    const backup2 = await svc2.backupService.exportBackup();
+
+    // 2. Dispositivo destino vacío -> elegir "Importar copia de seguridad" en onboarding
+    render(<App servicesFactory={createTestServicesFactory(true)} />);
+    expect(
+      await screen.findByRole('button', { name: /nuevo hogar/i }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: /unirme desde google drive/i }),
+    ).toBeInTheDocument();
+
+    await user.click(
+      screen.getByRole('button', { name: /importar copia de seguridad/i }),
+    );
+    const file1 = new File([backup1.bytes], backup1.filename, {
+      type: 'application/json',
+    });
+    await user.upload(
+      screen.getByLabelText(/archivo de copia de seguridad/i),
+      file1,
+    );
+    await user.type(
+      screen.getByLabelText(/clave maestra de la copia/i),
+      'clave-backup-uno',
+    );
+    await user.click(
+      screen.getByRole('button', { name: /importar y restaurar/i }),
+    );
+
+    // Pasa a pantalla de PIN de Casa Backup Uno -> entrar como Ana y ver Cuenta Uno
+    expect(
+      await screen.findByRole('heading', { name: /casa backup uno/i }),
+    ).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /ana/i }));
+    await user.type(screen.getByLabelText(/pin de ana/i), '1234');
+    await user.click(screen.getByRole('button', { name: /entrar/i }));
+
+    expect(await screen.findByText(/sesión: ana/i)).toBeInTheDocument();
+    expect(
+      await screen.findByText('Cuenta Uno', { selector: 'span' }),
+    ).toBeInTheDocument();
+
+    // 3. Desde Hogar -> restaurar Casa Backup Dos sobre Casa Backup Uno
+    await user.click(screen.getByRole('tab', { name: /hogar/i }));
+    await user.click(
+      screen.getByRole('button', { name: /restaurar copia de seguridad/i }),
+    );
+    const restoreDialog = screen.getByRole('dialog', {
+      name: /restaurar copia de seguridad/i,
+    });
+    const file2 = new File([backup2.bytes], backup2.filename, {
+      type: 'application/json',
+    });
+    await user.upload(
+      within(restoreDialog).getByLabelText(/archivo de copia de seguridad/i),
+      file2,
+    );
+    await user.type(
+      within(restoreDialog).getByLabelText(/clave maestra de la copia/i),
+      'clave-backup-dos',
+    );
+    await user.click(
+      within(restoreDialog).getByRole('button', {
+        name: /reemplazar hogar y restaurar/i,
+      }),
+    );
+
+    // Cierra sesión anterior y muestra pantalla de PIN de Casa Backup Dos -> Luis entra y ve Cuenta Dos
+    expect(
+      await screen.findByRole('heading', { name: /casa backup dos/i }),
+    ).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /luis/i }));
+    await user.type(screen.getByLabelText(/pin de luis/i), '5678');
+    await user.click(screen.getByRole('button', { name: /entrar/i }));
+
+    expect(await screen.findByText(/sesión: luis/i)).toBeInTheDocument();
+    expect(
+      await screen.findByText('Cuenta Dos', { selector: 'span' }),
+    ).toBeInTheDocument();
+    expect(screen.queryByText('Cuenta Uno')).not.toBeInTheDocument();
+  }, 15_000);
+
+  it('desde Hogar muestra el aviso preventivo al conectar Drive, permite descargar copia y cierra SQLite antes de redirigir', async () => {
+    setNavigatorOnline(true);
+    window.localStorage.clear();
+    const createUrlSpy = vi
+      .spyOn(URL, 'createObjectURL')
+      .mockReturnValue('blob:drive-pre-backup');
+    vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {});
+    const user = userEvent.setup();
+
+    const rawDb = await createInMemorySqliteExecutor();
+    const closeSpy = vi.spyOn(rawDb, 'close');
+    const db: SqlExecutor = {
+      ...rawDb,
+      isPersistent: true,
+      close: async () => {
+        await closeSpy();
+      },
+    };
+    openDbs.push(db);
+
+    const svc = await createAppServices(db, {
+      cryptoConfig: FAST_CRYPTO,
+      googleClientId: 'client-id-hogar-warning',
+    });
+    await svc.householdService.setupHousehold({
+      householdName: 'Casa Aviso Drive',
+      currency: 'EUR',
+      masterPassphrase: 'clave-aviso-drive',
+      masterPassphraseConfirm: 'clave-aviso-drive',
+      firstMemberName: 'Ana',
+      firstMemberPin: '1234',
+    });
+    const navigateSpy = vi.fn();
+
+    render(
+      <App servicesFactory={async () => svc} navigateToUrl={navigateSpy} />,
+    );
+
+    // Entrar como Ana e ir a Hogar
+    await user.click(await screen.findByRole('button', { name: /ana/i }));
+    await user.type(screen.getByLabelText(/pin de ana/i), '1234');
+    await user.click(screen.getByRole('button', { name: /entrar/i }));
+    await screen.findByText(/sesión: ana/i);
+
+    await user.click(screen.getByRole('tab', { name: /hogar/i }));
+    await user.click(
+      screen.getByRole('button', { name: /conectar google drive/i }),
+    );
+
+    // Modal preventivo visible -> descargar copia y luego continuar hacia Google
+    const dialog = screen.getByRole('dialog', {
+      name: /antes de conectar google drive/i,
+    });
+    expect(navigateSpy).not.toHaveBeenCalled();
+
+    await user.click(
+      within(dialog).getByRole('button', { name: /descargar copia de seguridad/i }),
+    );
+    expect(
+      await within(dialog).findByText(/copia de seguridad descargada/i),
+    ).toBeInTheDocument();
+    expect(createUrlSpy).toHaveBeenCalledTimes(1);
+
+    await user.click(
+      within(dialog).getByRole('button', { name: /continuar con google drive/i }),
+    );
+    await vi.waitFor(() => {
+      expect(navigateSpy).toHaveBeenCalledTimes(1);
+    });
+    expect(closeSpy).toHaveBeenCalledTimes(1);
   }, 15_000);
 
   it('mantiene la cabecera superior siempre fija sin overflow-x-hidden y gestiona el tema claro/oscuro/sistema aislado por usuario', async () => {

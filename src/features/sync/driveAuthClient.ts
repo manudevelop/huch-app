@@ -7,6 +7,7 @@ import {
 } from './driveSessionStore';
 
 export const GOOGLE_DRIVE_SCOPE = 'https://www.googleapis.com/auth/drive';
+export const PENDING_OAUTH_TTL_MS = 15 * 60 * 1000;
 const GOOGLE_AUTH_ENDPOINT = 'https://accounts.google.com/o/oauth2/v2/auth';
 const REFRESH_MARGIN_MS = 60_000;
 
@@ -116,6 +117,12 @@ export function createDriveAuthClient(
       if (!pending || !returnedState || pending.state !== returnedState) {
         throw new Error(
           'Error de seguridad: el parámetro state de Google OAuth no coincide.',
+        );
+      }
+
+      if (now() - pending.createdAt > PENDING_OAUTH_TTL_MS) {
+        throw new Error(
+          'Error de seguridad: la solicitud de autorización de Google Drive ha caducado. Vuelve a intentarlo.',
         );
       }
 
