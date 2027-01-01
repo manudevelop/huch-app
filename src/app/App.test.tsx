@@ -1208,16 +1208,18 @@ describe('App', () => {
     await user.click(
       within(dialog).getByRole('button', { name: /descargar copia de seguridad/i }),
     );
-    expect(createUrlSpy).toHaveBeenCalledTimes(1);
     expect(
       await within(dialog).findByText(/copia de seguridad descargada/i),
     ).toBeInTheDocument();
+    expect(createUrlSpy).toHaveBeenCalledTimes(1);
 
     await user.click(
       within(dialog).getByRole('button', { name: /continuar con google drive/i }),
     );
+    await vi.waitFor(() => {
+      expect(navigateSpy).toHaveBeenCalledTimes(1);
+    });
     expect(closeSpy).toHaveBeenCalledTimes(1);
-    expect(navigateSpy).toHaveBeenCalledTimes(1);
   }, 15_000);
 
   it('mantiene la cabecera superior siempre fija sin overflow-x-hidden y gestiona el tema claro/oscuro/sistema aislado por usuario', async () => {
