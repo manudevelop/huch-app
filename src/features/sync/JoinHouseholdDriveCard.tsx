@@ -61,11 +61,11 @@ export function JoinHouseholdDriveCard({
   }
 
   return (
-    <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-      <h2 className="text-lg font-semibold text-slate-900">
+    <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+      <h2 className="text-lg font-semibold text-slate-900 dark:text-slate-100">
         Unirme a un hogar existente (Google Drive)
       </h2>
-      <p className="mt-1 text-sm text-slate-600">
+      <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">
         Conecta tu cuenta de Google, indica la carpeta compartida del hogar y verifica
         la clave maestra para descargar los datos cifrados a este dispositivo.
       </p>
@@ -73,7 +73,7 @@ export function JoinHouseholdDriveCard({
       {error && (
         <div
           role="alert"
-          className="mt-4 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800"
+          className="mt-4 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800 dark:border-rose-900 dark:bg-rose-950/50 dark:text-rose-200"
         >
           {error}
         </div>
@@ -82,7 +82,7 @@ export function JoinHouseholdDriveCard({
       {state.status === 'disconnected' ? (
         <div className="mt-5 space-y-3">
           {!state.isOAuthConfigured && (
-            <p className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">
+            <p className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900 dark:border-amber-800 dark:bg-amber-950/50 dark:text-amber-200">
               Falta configurar <code>VITE_GOOGLE_CLIENT_ID</code> para conectar Google
               Drive en este entorno.
             </p>
@@ -91,14 +91,14 @@ export function JoinHouseholdDriveCard({
             type="button"
             disabled={busy || !state.isOAuthConfigured}
             onClick={handleConnect}
-            className="w-full rounded-xl bg-teal-700 px-4 py-3 text-sm font-semibold text-white transition hover:bg-teal-800 disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto"
+            className="w-full rounded-xl bg-teal-700 px-4 py-3 text-sm font-semibold text-white transition hover:bg-teal-800 disabled:cursor-not-allowed disabled:opacity-50 dark:bg-teal-600 dark:hover:bg-teal-500 sm:w-auto"
           >
             Conectar Google Drive
           </button>
         </div>
       ) : (
         <form onSubmit={handleSubmit} className="mt-5 space-y-4" noValidate>
-          <p className="rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-medium text-emerald-800">
+          <p className="rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-medium text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-200">
             Cuenta de Google Drive conectada. Indica ahora la carpeta compartida y la
             clave maestra del hogar.
           </p>
@@ -106,7 +106,7 @@ export function JoinHouseholdDriveCard({
           <div>
             <label
               htmlFor="join-drive-folder"
-              className="block text-sm font-medium text-slate-700"
+              className="block text-sm font-medium text-slate-700 dark:text-slate-200"
             >
               Enlace o ID de carpeta compartida
             </label>
@@ -116,14 +116,14 @@ export function JoinHouseholdDriveCard({
               value={folderInput}
               onChange={(e) => setFolderInput(e.target.value)}
               placeholder="https://drive.google.com/drive/folders/..."
-              className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm"
+              className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:placeholder:text-slate-500"
             />
           </div>
 
           <div>
             <label
               htmlFor="join-master-key"
-              className="block text-sm font-medium text-slate-700"
+              className="block text-sm font-medium text-slate-700 dark:text-slate-200"
             >
               Clave maestra del hogar
             </label>
@@ -133,14 +133,14 @@ export function JoinHouseholdDriveCard({
               value={masterPassphrase}
               onChange={(e) => setMasterPassphrase(e.target.value)}
               placeholder="Introduce la clave maestra"
-              className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm"
+              className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:placeholder:text-slate-500"
             />
           </div>
 
           <button
             type="submit"
             disabled={busy}
-            className="w-full rounded-xl bg-teal-700 px-4 py-3 text-sm font-semibold text-white transition hover:bg-teal-800 disabled:opacity-60 sm:w-auto"
+            className="w-full rounded-xl bg-teal-700 px-4 py-3 text-sm font-semibold text-white transition hover:bg-teal-800 disabled:opacity-60 dark:bg-teal-600 dark:hover:bg-teal-500 sm:w-auto"
           >
             {busy ? 'Descargando hogar...' : 'Descargar y unir dispositivo'}
           </button>

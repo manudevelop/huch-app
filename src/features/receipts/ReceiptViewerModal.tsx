@@ -137,16 +137,16 @@ export function ReceiptViewerModal({
       role="dialog"
       aria-modal="true"
       aria-label={`Ticket de ${transactionTitle}`}
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4 backdrop-blur-xs"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4 backdrop-blur-xs dark:bg-slate-950/75"
     >
-      <div className="flex max-h-[90dvh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xl">
-        <div className="flex items-center justify-between gap-3 border-b border-slate-200 px-4 py-3">
+      <div className="flex max-h-[90dvh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xl dark:border-slate-800 dark:bg-slate-900">
+        <div className="flex items-center justify-between gap-3 border-b border-slate-200 px-4 py-3 dark:border-slate-800">
           <div className="min-w-0">
-            <h3 className="truncate text-base font-semibold text-slate-900">
+            <h3 className="truncate text-base font-semibold text-slate-900 dark:text-slate-100">
               Ticket · {transactionTitle}
             </h3>
             {receipt && (
-              <p className="text-xs text-slate-500">
+              <p className="text-xs text-slate-500 dark:text-slate-400">
                 {receipt.metadata.mimeType} ·{' '}
                 {formatByteSize(receipt.metadata.byteSize)}
                 {receipt.metadata.width && receipt.metadata.height
@@ -158,15 +158,15 @@ export function ReceiptViewerModal({
           <button
             type="button"
             onClick={onClose}
-            className="rounded-lg border border-slate-300 px-3 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-100"
+            className="rounded-lg border border-slate-300 px-3 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
           >
             Cerrar
           </button>
         </div>
 
-        <div className="flex-1 overflow-auto bg-slate-50 p-4">
+        <div className="flex-1 overflow-auto bg-slate-50 p-4 dark:bg-slate-950">
           {loading && (
-            <p className="py-12 text-center text-sm text-slate-600">
+            <p className="py-12 text-center text-sm text-slate-600 dark:text-slate-300">
               Descifrando ticket...
             </p>
           )}
@@ -174,7 +174,7 @@ export function ReceiptViewerModal({
           {!loading && error && (
             <div
               role="alert"
-              className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800"
+              className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800 dark:border-rose-900 dark:bg-rose-950/50 dark:text-rose-200"
             >
               {error}
             </div>
@@ -184,17 +184,17 @@ export function ReceiptViewerModal({
             <img
               src={objectUrl}
               alt={`Ticket de ${transactionTitle}`}
-              className="mx-auto max-h-[62dvh] rounded-xl border border-slate-200 bg-white object-contain shadow-xs"
+              className="mx-auto max-h-[62dvh] rounded-xl border border-slate-200 bg-white object-contain shadow-xs dark:border-slate-700"
             />
           )}
         </div>
 
         {canMutate && (onReplaceReceipt || onDeleteReceipt) && (
-          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 bg-white px-4 py-3">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 bg-white px-4 py-3 dark:border-slate-800 dark:bg-slate-900">
             <div className="flex flex-wrap gap-2">
               {onReplaceReceipt && (
                 <>
-                  <label className="cursor-pointer rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50">
+                  <label className="cursor-pointer rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800">
                     Tomar foto
                     <input
                       type="file"
@@ -206,7 +206,7 @@ export function ReceiptViewerModal({
                       className="sr-only"
                     />
                   </label>
-                  <label className="cursor-pointer rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50">
+                  <label className="cursor-pointer rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800">
                     Cambiar imagen
                     <input
                       type="file"
@@ -226,7 +226,7 @@ export function ReceiptViewerModal({
                 type="button"
                 disabled={busy}
                 onClick={requestDelete}
-                className="rounded-lg border border-rose-200 px-3 py-1.5 text-xs font-semibold text-rose-700 hover:bg-rose-50 disabled:opacity-60"
+                className="rounded-lg border border-rose-200 px-3 py-1.5 text-xs font-semibold text-rose-700 hover:bg-rose-50 disabled:opacity-60 dark:border-rose-900 dark:text-rose-300 dark:hover:bg-rose-950/50"
               >
                 Eliminar ticket
               </button>

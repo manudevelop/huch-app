@@ -23,6 +23,9 @@ describe('App', () => {
 
   afterEach(async () => {
     vi.restoreAllMocks();
+    window.localStorage.clear();
+    document.documentElement.classList.remove('dark');
+    document.documentElement.style.colorScheme = '';
     while (openDbs.length > 0) {
       const db = openDbs.pop();
       if (db) {
@@ -1215,5 +1218,78 @@ describe('App', () => {
     );
     expect(closeSpy).toHaveBeenCalledTimes(1);
     expect(navigateSpy).toHaveBeenCalledTimes(1);
+  }, 15_000);
+
+  it('mantiene la cabecera superior siempre fija sin overflow-x-hidden y gestiona el tema claro/oscuro/sistema aislado por usuario', async () => {
+    setNavigatorOnline(true);
+    const user = userEvent.setup();
+
+    const { container } = render(
+      <App servicesFactory={createTestServicesFactory(true)} />,
+    );
+
+    // Cabecera fija sin romper sticky (overflow-x-clip, nunca overflow-x-hidden)
+    const rootShell = container.firstElementChild as HTMLElement;
+    expect(rootShell).toHaveClass('overflow-x-clip');
+    expect(rootShell).not.toHaveClass('overflow-x-hidden');
+    const header = screen.getByRole('banner');
+    expect(header).toHaveClass('sticky', 'top-0', 'z-30');
+
+    // Sin sesión activa no se muestra el acceso a ajustes personales
+    await screen.findByRole('heading', { name: /configura tu hogar/i });
+    expect(
+      screen.queryByRole('button', { name: /ajustes de/i }),
+    ).not.toBeInTheDocument();
+
+    // Crear hogar con Ana y añadir a Luis
+    await user.type(screen.getByLabelText(/nombre del hogar/i), 'Casa Tema');
+    await user.type(screen.getByLabelText(/^clave maestra/i), 'clave-tema-2027');
+    await user.type(
+      screen.getByLabelText(/confirmar clave maestra/i),
+      'clave-tema-2027',
+    );
+    await user.type(screen.getByLabelText(/tu nombre/i), 'Ana');
+    await user.type(screen.getByLabelText(/^tu pin/i), '1234');
+    await user.click(screen.getByRole('button', { name: /crear hogar/i }));
+    await screen.findByText(/sesión: ana/i);
+
+    await user.click(screen.getByRole('tab', { name: /hogar/i }));
+    await user.click(screen.getByRole('button', { name: /\+ añadir conviviente/i }));
+    await user.type(screen.getByLabelText(/nombre del nuevo miembro/i), 'Luis');
+    await user.type(screen.getByLabelText(/pin inicial/i), '5678');
+    await user.click(screen.getByRole('button', { name: /añadir miembro/i }));
+    await screen.findByText('Luis');
+
+    // Ana abre Ajustes desde la cabecera y selecciona Oscuro
+    await user.click(screen.getByRole('button', { name: /ajustes de ana/i }));
+    const settingsDialog = screen.getByRole('dialog', { name: 'Ajustes de Ana' });
+    await user.click(
+      within(settingsDialog).getByRole('radio', { name: /oscuro/i }),
+    );
+    expect(document.documentElement.classList.contains('dark')).toBe(true);
+
+    // Al pulsar Cambiar usuario (incluso con el modal abierto), se cierra el modal y vuelve al tema del SO (claro en jsdom)
+    await user.click(within(settingsDialog).getByRole('button', { name: 'Cerrar' }));
+    await user.click(screen.getByRole('button', { name: /cambiar usuario/i }));
+    expect(screen.queryByRole('dialog', { name: /ajustes de/i })).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: /ajustes de/i }),
+    ).not.toBeInTheDocument();
+    expect(document.documentElement.classList.contains('dark')).toBe(false);
+
+    // Luis inicia sesión: sigue con su defecto (Sistema -> claro) y no hereda Oscuro de Ana
+    await user.click(await screen.findByRole('button', { name: /luis/i }));
+    await user.type(screen.getByLabelText(/pin de luis/i), '5678');
+    await user.click(screen.getByRole('button', { name: /entrar/i }));
+    await screen.findByText(/sesión: luis/i);
+    expect(document.documentElement.classList.contains('dark')).toBe(false);
+
+    // Al volver a iniciar sesión como Ana, se restaura automáticamente Oscuro
+    await user.click(screen.getByRole('button', { name: /cambiar usuario/i }));
+    await user.click(await screen.findByRole('button', { name: /ana/i }));
+    await user.type(screen.getByLabelText(/pin de ana/i), '1234');
+    await user.click(screen.getByRole('button', { name: /entrar/i }));
+    await screen.findByText(/sesión: ana/i);
+    expect(document.documentElement.classList.contains('dark')).toBe(true);
   }, 15_000);
 });
