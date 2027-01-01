@@ -23,4 +23,4 @@
 ## 5. Verificación integral y entrega por PR
 
 - [x] 5.1 Ejecutar la validación completa local (`npm test`, `npm run typecheck` y `npm run build`) y comprobar que no existen errores ni regresiones y que `dist/privacidad/index.html` y `dist/condiciones/index.html` están generados.
-- [ ] 5.2 Hacer commit de los cambios en `feature/oauth-branding-and-legal-pages`, subir la rama y abrir Pull Request hacia `develop` enlazado al Issue (`Closes #<n>`) verificando que los checks de GitHub Actions CI pasan en verde.
+- [x] 5.2 Hacer commit de los cambios en `feature/oauth-branding-and-legal-pages`, subir la rama y abrir Pull Request hacia `develop` enlazado al Issue (`Closes #<n>`) verificando que los checks de GitHub Actions CI pasan en verde.
