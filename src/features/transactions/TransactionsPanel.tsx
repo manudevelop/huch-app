@@ -394,18 +394,18 @@ export function TransactionsPanel({
       {!masterKeyUnlocked && onUnlockMasterKey && (
         <form
           onSubmit={handleUnlockSubmit}
-          className="rounded-2xl border border-amber-200 bg-amber-50 p-4 shadow-sm"
+          className="rounded-2xl border border-amber-200 bg-amber-50 p-4 shadow-sm dark:border-amber-800 dark:bg-amber-950/50"
           noValidate
         >
-          <p className="text-sm font-semibold text-amber-950">
+          <p className="text-sm font-semibold text-amber-950 dark:text-amber-100">
             Desbloquea la clave maestra del hogar para cifrar o ver tickets
           </p>
-          <p className="mt-0.5 text-xs text-amber-900">
+          <p className="mt-0.5 text-xs text-amber-900 dark:text-amber-200">
             Solo necesitas introducirla una vez en este dispositivo; se guardará como
             clave criptográfica no exportable.
           </p>
           {unlockError && (
-            <p role="alert" className="mt-2 text-xs font-medium text-rose-700">
+            <p role="alert" className="mt-2 text-xs font-medium text-rose-700 dark:text-rose-400">
               {unlockError}
             </p>
           )}
@@ -413,7 +413,7 @@ export function TransactionsPanel({
             <div className="min-w-52 flex-1">
               <label
                 htmlFor="unlock-master-key"
-                className="block text-xs font-medium text-amber-950"
+                className="block text-xs font-medium text-amber-950 dark:text-amber-200"
               >
                 Clave maestra del hogar
               </label>
@@ -422,13 +422,13 @@ export function TransactionsPanel({
                 type="password"
                 value={unlockPassphrase}
                 onChange={(e) => setUnlockPassphrase(e.target.value)}
-                className="mt-1 w-full rounded-lg border border-amber-300 bg-white px-3 py-1.5 text-sm"
+                className="mt-1 w-full rounded-lg border border-amber-300 bg-white px-3 py-1.5 text-sm text-slate-900 dark:border-amber-700 dark:bg-slate-900 dark:text-slate-100"
               />
             </div>
             <button
               type="submit"
               disabled={busy}
-              className="rounded-lg bg-amber-800 px-3.5 py-2 text-xs font-semibold text-white hover:bg-amber-900 disabled:opacity-60"
+              className="rounded-lg bg-amber-800 px-3.5 py-2 text-xs font-semibold text-white hover:bg-amber-900 disabled:opacity-60 dark:bg-amber-600 dark:hover:bg-amber-500"
             >
               Desbloquear clave
             </button>
@@ -441,17 +441,17 @@ export function TransactionsPanel({
           {activeAccounts.map((acc) => (
             <div
               key={acc.id}
-              className="rounded-2xl border border-slate-200 bg-white px-4 py-3 shadow-sm"
+              className="rounded-2xl border border-slate-200 bg-white px-4 py-3 shadow-sm dark:border-slate-800 dark:bg-slate-900"
             >
               <div className="flex items-center justify-between gap-2">
-                <span className="truncate text-sm font-medium text-slate-700">
+                <span className="truncate text-sm font-medium text-slate-700 dark:text-slate-200">
                   {acc.name}
                 </span>
-                <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] text-slate-600">
+                <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] text-slate-600 dark:bg-slate-800 dark:text-slate-300">
                   {acc.visibility === 'shared' ? 'Compartida' : 'Personal'}
                 </span>
               </div>
-              <p className="mt-1 text-lg font-bold text-teal-800">
+              <p className="mt-1 text-lg font-bold tabular-nums text-teal-800 dark:text-teal-300">
                 {formatCents(balances[acc.id] ?? acc.initialBalanceCents, currency)}
               </p>
             </div>
@@ -462,27 +462,29 @@ export function TransactionsPanel({
       {error && (
         <div
           role="alert"
-          className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800"
+          className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800 dark:border-rose-900 dark:bg-rose-950/50 dark:text-rose-200"
         >
           {error}
         </div>
       )}
       {feedback && (
-        <p className="text-sm font-medium text-emerald-700">{feedback}</p>
+        <p className="text-sm font-medium text-emerald-700 dark:text-emerald-400">
+          {feedback}
+        </p>
       )}
 
       {activeAccounts.length === 0 && (
-        <div className="rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+        <div className="rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950/50 dark:text-amber-200">
           Crea primero al menos una cuenta en la pestaña <strong>Cuentas</strong>{' '}
           para empezar a registrar gastos e ingresos.
         </div>
       )}
 
-      <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+      <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap items-baseline gap-2">
-            <h2 className="text-base font-semibold text-slate-900">Historial</h2>
-            <span className="text-xs font-medium text-slate-500">
+            <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100">Historial</h2>
+            <span className="text-xs font-medium text-slate-500 dark:text-slate-400">
               {transactions.length}{' '}
               {transactions.length === 1 ? 'movimiento' : 'movimientos'}
             </span>
@@ -491,7 +493,7 @@ export function TransactionsPanel({
             type="button"
             disabled={activeAccounts.length === 0}
             onClick={openCreateModal}
-            className="rounded-xl bg-teal-700 px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-teal-800 disabled:cursor-not-allowed disabled:opacity-50 sm:text-sm"
+            className="rounded-xl bg-teal-700 px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-teal-800 disabled:cursor-not-allowed disabled:opacity-50 dark:bg-teal-600 dark:hover:bg-teal-500 sm:text-sm"
           >
             + Añadir movimiento
           </button>
@@ -501,7 +503,7 @@ export function TransactionsPanel({
           <div>
             <label
               htmlFor="filter-account"
-              className="block text-[11px] font-medium text-slate-600"
+              className="block text-[11px] font-medium text-slate-600 dark:text-slate-300"
             >
               Filtrar por cuenta
             </label>
@@ -509,7 +511,7 @@ export function TransactionsPanel({
               id="filter-account"
               value={filters.accountId ?? ''}
               onChange={(e) => updateFilter('accountId', e.target.value)}
-              className="mt-1 w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs"
+              className="mt-1 w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
             >
               <option value="">Todas las cuentas</option>
               {accounts.map((acc) => (
@@ -523,7 +525,7 @@ export function TransactionsPanel({
           <div>
             <label
               htmlFor="filter-type"
-              className="block text-[11px] font-medium text-slate-600"
+              className="block text-[11px] font-medium text-slate-600 dark:text-slate-300"
             >
               Filtrar por tipo
             </label>
@@ -533,7 +535,7 @@ export function TransactionsPanel({
               onChange={(e) =>
                 updateFilter('type', e.target.value as TransactionType | '')
               }
-              className="mt-1 w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs"
+              className="mt-1 w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
             >
               <option value="">Todos</option>
               <option value="expense">Gastos</option>
@@ -545,7 +547,7 @@ export function TransactionsPanel({
           <div>
             <label
               htmlFor="filter-category"
-              className="block text-[11px] font-medium text-slate-600"
+              className="block text-[11px] font-medium text-slate-600 dark:text-slate-300"
             >
               Filtrar por categoría
             </label>
@@ -553,7 +555,7 @@ export function TransactionsPanel({
               id="filter-category"
               value={filters.categoryId ?? ''}
               onChange={(e) => updateFilter('categoryId', e.target.value)}
-              className="mt-1 w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs"
+              className="mt-1 w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
             >
               <option value="">Todas las categorías</option>
               {renderCategoryOptions('all')}
@@ -563,7 +565,7 @@ export function TransactionsPanel({
           <div>
             <label
               htmlFor="filter-from"
-              className="block text-[11px] font-medium text-slate-600"
+              className="block text-[11px] font-medium text-slate-600 dark:text-slate-300"
             >
               Desde
             </label>
@@ -572,14 +574,14 @@ export function TransactionsPanel({
               type="date"
               value={filters.fromDate ?? ''}
               onChange={(e) => updateFilter('fromDate', e.target.value)}
-              className="mt-1 w-full rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs"
+              className="mt-1 w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
             />
           </div>
 
           <div>
             <label
               htmlFor="filter-to"
-              className="block text-[11px] font-medium text-slate-600"
+              className="block text-[11px] font-medium text-slate-600 dark:text-slate-300"
             >
               Hasta
             </label>
@@ -588,17 +590,17 @@ export function TransactionsPanel({
               type="date"
               value={filters.toDate ?? ''}
               onChange={(e) => updateFilter('toDate', e.target.value)}
-              className="mt-1 w-full rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs"
+              className="mt-1 w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
             />
           </div>
         </div>
 
         {transactions.length === 0 ? (
-          <p className="mt-5 text-sm text-slate-500">
+          <p className="mt-5 text-sm text-slate-500 dark:text-slate-400">
             No hay movimientos que coincidan con los filtros actuales.
           </p>
         ) : (
-          <ul className="mt-4 divide-y divide-slate-100">
+          <ul className="mt-4 divide-y divide-slate-100 dark:divide-slate-800">
             {transactions.map((tx) => {
               const isEditing = editingId === tx.id;
               const categoryLabel = tx.categoryName
@@ -624,32 +626,32 @@ export function TransactionsPanel({
 
               const amountClass =
                 tx.type === 'expense'
-                  ? 'font-semibold text-rose-700'
+                  ? 'font-semibold tabular-nums text-rose-700 dark:text-rose-400'
                   : tx.type === 'income'
-                    ? 'font-semibold text-emerald-700'
-                    : 'font-semibold text-sky-700';
+                    ? 'font-semibold tabular-nums text-emerald-700 dark:text-emerald-400'
+                    : 'font-semibold tabular-nums text-sky-700 dark:text-sky-400';
 
               return (
                 <li key={tx.id} className="py-3">
                   <div className="flex flex-wrap items-start justify-between gap-3">
                     <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-center gap-2">
-                        <span className="font-medium text-slate-900">
+                        <span className="font-medium text-slate-900 dark:text-slate-100">
                           {titleText}
                         </span>
                         {categoryLabel && (
-                          <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs text-slate-700">
+                          <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs text-slate-700 dark:bg-slate-800 dark:text-slate-300">
                             {categoryLabel}
                           </span>
                         )}
                       </div>
-                      <p className="mt-0.5 text-xs text-slate-600">
+                      <p className="mt-0.5 text-xs text-slate-600 dark:text-slate-300">
                         {tx.type === 'transfer'
                           ? `${tx.accountName} → ${tx.counterpartAccountName}`
                           : tx.accountName}{' '}
                         · {tx.transactionDate}
                       </p>
-                      <p className="mt-0.5 text-[11px] text-slate-400">
+                      <p className="mt-0.5 text-[11px] text-slate-400 dark:text-slate-500">
                         Registrado por {tx.createdByUserName} ·{' '}
                         {formatRecordedAt(tx.recordedAt)}
                       </p>
@@ -665,7 +667,7 @@ export function TransactionsPanel({
                             type="button"
                             aria-label={`Ver ticket de ${titleText}`}
                             onClick={() => setViewerTxId(tx.id)}
-                            className="rounded-md border border-teal-200 bg-teal-50 px-2 py-0.5 text-xs font-medium text-teal-800 hover:bg-teal-100"
+                            className="rounded-md border border-teal-200 bg-teal-50 px-2 py-0.5 text-xs font-medium text-teal-800 hover:bg-teal-100 dark:border-teal-800 dark:bg-teal-950/60 dark:text-teal-200 dark:hover:bg-teal-950"
                           >
                             Ver ticket
                           </button>
@@ -676,7 +678,7 @@ export function TransactionsPanel({
                               type="button"
                               aria-label={`Editar ${titleText}`}
                               onClick={() => startEdit(tx)}
-                              className="rounded-md border border-slate-200 px-2 py-0.5 text-xs text-slate-700 hover:bg-slate-50"
+                              className="rounded-md border border-slate-200 px-2 py-0.5 text-xs text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
                             >
                               Editar
                             </button>
@@ -685,7 +687,7 @@ export function TransactionsPanel({
                               aria-label={`Eliminar ${titleText}`}
                               disabled={busy}
                               onClick={() => requestDelete(tx)}
-                              className="rounded-md border border-rose-200 px-2 py-0.5 text-xs text-rose-700 hover:bg-rose-50"
+                              className="rounded-md border border-rose-200 px-2 py-0.5 text-xs text-rose-700 hover:bg-rose-50 dark:border-rose-900 dark:text-rose-300 dark:hover:bg-rose-950/50"
                             >
                               Eliminar
                             </button>
@@ -698,13 +700,13 @@ export function TransactionsPanel({
                   {isEditing && (
                     <form
                       onSubmit={(e) => handleUpdate(e, tx)}
-                      className="mt-3 grid gap-2 rounded-xl border border-teal-200 bg-teal-50/40 p-3 sm:grid-cols-3"
+                      className="mt-3 grid gap-2 rounded-xl border border-teal-200 bg-teal-50/40 p-3 dark:border-teal-900 dark:bg-teal-950/30 sm:grid-cols-3"
                       noValidate
                     >
                       <div>
                         <label
                           htmlFor={`edit-amount-${tx.id}`}
-                          className="block text-xs font-medium text-slate-700"
+                          className="block text-xs font-medium text-slate-700 dark:text-slate-300"
                         >
                           Editar importe ({currency})
                         </label>
@@ -714,14 +716,14 @@ export function TransactionsPanel({
                           inputMode="decimal"
                           value={editAmountInput}
                           onChange={(e) => setEditAmountInput(e.target.value)}
-                          className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-sm"
+                          className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
                         />
                       </div>
 
                       <div>
                         <label
                           htmlFor={`edit-date-${tx.id}`}
-                          className="block text-xs font-medium text-slate-700"
+                          className="block text-xs font-medium text-slate-700 dark:text-slate-300"
                         >
                           Fecha
                         </label>
@@ -730,14 +732,14 @@ export function TransactionsPanel({
                           type="date"
                           value={editDate}
                           onChange={(e) => setEditDate(e.target.value)}
-                          className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-sm"
+                          className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
                         />
                       </div>
 
                       <div>
                         <label
                           htmlFor={`edit-desc-${tx.id}`}
-                          className="block text-xs font-medium text-slate-700"
+                          className="block text-xs font-medium text-slate-700 dark:text-slate-300"
                         >
                           Descripción
                         </label>
@@ -746,14 +748,14 @@ export function TransactionsPanel({
                           type="text"
                           value={editDescription}
                           onChange={(e) => setEditDescription(e.target.value)}
-                          className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-sm"
+                          className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
                         />
                       </div>
 
                       <div>
                         <label
                           htmlFor={`edit-acc-${tx.id}`}
-                          className="block text-xs font-medium text-slate-700"
+                          className="block text-xs font-medium text-slate-700 dark:text-slate-300"
                         >
                           {tx.type === 'transfer' ? 'Cuenta origen' : 'Cuenta'}
                         </label>
@@ -761,7 +763,7 @@ export function TransactionsPanel({
                           id={`edit-acc-${tx.id}`}
                           value={editAccountId}
                           onChange={(e) => setEditAccountId(e.target.value)}
-                          className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-sm"
+                          className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
                         >
                           {accounts.map((acc) => (
                             <option key={acc.id} value={acc.id}>
@@ -775,7 +777,7 @@ export function TransactionsPanel({
                         <div>
                           <label
                             htmlFor={`edit-counterpart-${tx.id}`}
-                            className="block text-xs font-medium text-slate-700"
+                            className="block text-xs font-medium text-slate-700 dark:text-slate-300"
                           >
                             Cuenta destino
                           </label>
@@ -783,7 +785,7 @@ export function TransactionsPanel({
                             id={`edit-counterpart-${tx.id}`}
                             value={editCounterpartId}
                             onChange={(e) => setEditCounterpartId(e.target.value)}
-                            className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-sm"
+                            className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
                           >
                             {accounts
                               .filter((acc) => acc.id !== editAccountId)
@@ -798,7 +800,7 @@ export function TransactionsPanel({
                         <div>
                           <label
                             htmlFor={`edit-cat-${tx.id}`}
-                            className="block text-xs font-medium text-slate-700"
+                            className="block text-xs font-medium text-slate-700 dark:text-slate-300"
                           >
                             Categoría
                           </label>
@@ -806,7 +808,7 @@ export function TransactionsPanel({
                             id={`edit-cat-${tx.id}`}
                             value={editCategoryId}
                             onChange={(e) => setEditCategoryId(e.target.value)}
-                            className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-sm"
+                            className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
                           >
                             <option value="">Sin categoría</option>
                             {renderCategoryOptions(tx.type)}
@@ -816,10 +818,10 @@ export function TransactionsPanel({
 
                       {onAttachReceipt && (
                         <div className="flex flex-wrap items-center gap-2 sm:col-span-3">
-                          <span className="text-xs font-medium text-slate-700">
+                          <span className="text-xs font-medium text-slate-700 dark:text-slate-300">
                             {tx.receiptId ? 'Reemplazar ticket:' : 'Adjuntar ticket:'}
                           </span>
-                          <label className="cursor-pointer rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50">
+                          <label className="cursor-pointer rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700">
                             Tomar foto
                             <input
                               type="file"
@@ -831,7 +833,7 @@ export function TransactionsPanel({
                               className="sr-only"
                             />
                           </label>
-                          <label className="cursor-pointer rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50">
+                          <label className="cursor-pointer rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700">
                             Elegir imagen
                             <input
                               type="file"
@@ -849,14 +851,14 @@ export function TransactionsPanel({
                         <button
                           type="submit"
                           disabled={busy}
-                          className="rounded-lg bg-teal-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-teal-800"
+                          className="rounded-lg bg-teal-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-teal-800 dark:bg-teal-600 dark:hover:bg-teal-500"
                         >
                           Guardar movimiento
                         </button>
                         <button
                           type="button"
                           onClick={() => setEditingId(null)}
-                          className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-white"
+                          className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-white dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
                         >
                           Cancelar
                         </button>
@@ -880,7 +882,7 @@ export function TransactionsPanel({
         {createError && (
           <div
             role="alert"
-            className="mb-4 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-800"
+            className="mb-4 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-800 dark:border-rose-900 dark:bg-rose-950/50 dark:text-rose-200"
           >
             {createError}
           </div>
@@ -890,7 +892,7 @@ export function TransactionsPanel({
           <div>
             <label
               htmlFor="tx-type"
-              className="block text-xs font-medium text-slate-700"
+              className="block text-xs font-medium text-slate-700 dark:text-slate-300"
             >
               Tipo de movimiento
             </label>
@@ -902,7 +904,7 @@ export function TransactionsPanel({
                 setType(nextType);
                 setCategoryId('');
               }}
-              className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm"
+              className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
             >
               <option value="expense">Gasto</option>
               <option value="income">Ingreso</option>
@@ -913,7 +915,7 @@ export function TransactionsPanel({
           <div>
             <label
               htmlFor="tx-amount"
-              className="block text-xs font-medium text-slate-700"
+              className="block text-xs font-medium text-slate-700 dark:text-slate-300"
             >
               Importe ({currency})
             </label>
@@ -924,14 +926,14 @@ export function TransactionsPanel({
               value={amountInput}
               onChange={(e) => setAmountInput(e.target.value)}
               placeholder="0,00"
-              className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+              className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:placeholder:text-slate-500"
             />
           </div>
 
           <div>
             <label
               htmlFor="tx-date"
-              className="block text-xs font-medium text-slate-700"
+              className="block text-xs font-medium text-slate-700 dark:text-slate-300"
             >
               Fecha
             </label>
@@ -940,14 +942,14 @@ export function TransactionsPanel({
               type="date"
               value={transactionDate}
               onChange={(e) => setTransactionDate(e.target.value)}
-              className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+              className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
             />
           </div>
 
           <div>
             <label
               htmlFor="tx-account"
-              className="block text-xs font-medium text-slate-700"
+              className="block text-xs font-medium text-slate-700 dark:text-slate-300"
             >
               {type === 'transfer' ? 'Cuenta origen' : 'Cuenta'}
             </label>
@@ -955,7 +957,7 @@ export function TransactionsPanel({
               id="tx-account"
               value={effectiveAccountId}
               onChange={(e) => setAccountId(e.target.value)}
-              className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm"
+              className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
             >
               {activeAccounts.map((acc) => (
                 <option key={acc.id} value={acc.id}>
@@ -969,7 +971,7 @@ export function TransactionsPanel({
             <div>
               <label
                 htmlFor="tx-counterpart"
-                className="block text-xs font-medium text-slate-700"
+                className="block text-xs font-medium text-slate-700 dark:text-slate-300"
               >
                 Cuenta destino
               </label>
@@ -977,7 +979,7 @@ export function TransactionsPanel({
                 id="tx-counterpart"
                 value={effectiveCounterpartId}
                 onChange={(e) => setCounterpartAccountId(e.target.value)}
-                className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm"
+                className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
               >
                 {activeAccounts
                   .filter((acc) => acc.id !== effectiveAccountId)
@@ -992,7 +994,7 @@ export function TransactionsPanel({
             <div>
               <label
                 htmlFor="tx-category"
-                className="block text-xs font-medium text-slate-700"
+                className="block text-xs font-medium text-slate-700 dark:text-slate-300"
               >
                 Categoría
               </label>
@@ -1000,7 +1002,7 @@ export function TransactionsPanel({
                 id="tx-category"
                 value={categoryId}
                 onChange={(e) => setCategoryId(e.target.value)}
-                className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm"
+                className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
               >
                 <option value="">Sin categoría</option>
                 {renderCategoryOptions(type)}
@@ -1011,7 +1013,7 @@ export function TransactionsPanel({
           <div>
             <label
               htmlFor="tx-description"
-              className="block text-xs font-medium text-slate-700"
+              className="block text-xs font-medium text-slate-700 dark:text-slate-300"
             >
               Descripción
             </label>
@@ -1021,16 +1023,16 @@ export function TransactionsPanel({
               value={description}
               onChange={(e) => setDescription(e.target.value)}
               placeholder="Ej. Compra semanal"
-              className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+              className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:placeholder:text-slate-500"
             />
           </div>
 
           <div className="sm:col-span-2">
             <div className="flex flex-wrap items-center gap-2">
-              <span className="text-xs font-medium text-slate-700">
+              <span className="text-xs font-medium text-slate-700 dark:text-slate-300">
                 Ticket (opcional):
               </span>
-              <label className="cursor-pointer rounded-lg border border-slate-300 bg-slate-50 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-100">
+              <label className="cursor-pointer rounded-lg border border-slate-300 bg-slate-50 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700">
                 Tomar foto
                 <input
                   id="tx-receipt-camera"
@@ -1042,7 +1044,7 @@ export function TransactionsPanel({
                   className="sr-only"
                 />
               </label>
-              <label className="cursor-pointer rounded-lg border border-slate-300 bg-slate-50 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-100">
+              <label className="cursor-pointer rounded-lg border border-slate-300 bg-slate-50 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700">
                 Elegir imagen
                 <input
                   id="tx-receipt-file"
@@ -1054,12 +1056,12 @@ export function TransactionsPanel({
                 />
               </label>
               {receiptFile && (
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-teal-50 px-2.5 py-1 text-xs text-teal-800">
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-teal-50 px-2.5 py-1 text-xs text-teal-800 dark:bg-teal-950/70 dark:text-teal-200">
                   {receiptFile.name}
                   <button
                     type="button"
                     onClick={() => setReceiptFile(null)}
-                    className="font-semibold text-teal-900 hover:underline"
+                    className="font-semibold text-teal-900 hover:underline dark:text-teal-300"
                   >
                     Quitar
                   </button>
@@ -1068,19 +1070,19 @@ export function TransactionsPanel({
             </div>
           </div>
 
-          <div className="flex flex-wrap justify-end gap-2 border-t border-slate-100 pt-3 sm:col-span-2">
+          <div className="flex flex-wrap justify-end gap-2 border-t border-slate-100 pt-3 dark:border-slate-800 sm:col-span-2">
             <button
               type="button"
               disabled={busy}
               onClick={closeCreateModal}
-              className="rounded-xl border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-60"
+              className="rounded-xl border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-60 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
             >
               Cancelar
             </button>
             <button
               type="submit"
               disabled={busy}
-              className="rounded-xl bg-teal-700 px-4 py-2 text-sm font-semibold text-white transition hover:bg-teal-800 disabled:opacity-60"
+              className="rounded-xl bg-teal-700 px-4 py-2 text-sm font-semibold text-white transition hover:bg-teal-800 disabled:opacity-60 dark:bg-teal-600 dark:hover:bg-teal-500"
             >
               Registrar movimiento
             </button>

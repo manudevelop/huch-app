@@ -164,7 +164,7 @@ export function SyncConflictsModal({
       {error && (
         <div
           role="alert"
-          className="mb-4 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-800"
+          className="mb-4 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-800 dark:border-rose-900 dark:bg-rose-950/50 dark:text-rose-200"
         >
           {error}
         </div>
@@ -172,7 +172,7 @@ export function SyncConflictsModal({
 
       {conflicts.length === 0 ? (
         <div className="space-y-4 py-4 text-center">
-          <p className="text-sm text-slate-600">
+          <p className="text-sm text-slate-600 dark:text-slate-300">
             No quedan conflictos pendientes de resolver.
           </p>
         </div>
@@ -194,31 +194,31 @@ export function SyncConflictsModal({
             return (
               <li
                 key={conflict.id}
-                className="rounded-2xl border border-slate-200 bg-slate-50/70 p-4"
+                className="rounded-2xl border border-slate-200 bg-slate-50/70 p-4 dark:border-slate-800 dark:bg-slate-800/50"
               >
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="rounded-full bg-teal-100 px-2.5 py-0.5 text-xs font-semibold text-teal-900">
+                  <span className="rounded-full bg-teal-100 px-2.5 py-0.5 text-xs font-semibold text-teal-900 dark:bg-teal-950/70 dark:text-teal-200">
                     {ENTITY_LABELS[conflict.entityType]}
                   </span>
-                  <span className="rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-medium text-amber-900">
+                  <span className="rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-medium text-amber-900 dark:bg-amber-950/70 dark:text-amber-200">
                     {conflict.reason === 'deterministic_occurrence_collision'
                       ? 'Colisión de pendiente (UUIDv5)'
                       : 'Edición concurrente'}
                   </span>
                   {conflict.visibility === 'personal' && (
-                    <span className="rounded-full bg-slate-200 px-2.5 py-0.5 text-xs font-medium text-slate-700">
+                    <span className="rounded-full bg-slate-200 px-2.5 py-0.5 text-xs font-medium text-slate-700 dark:bg-slate-700 dark:text-slate-200">
                       Personal
                     </span>
                   )}
                 </div>
 
                 <div className="mt-3 grid gap-3 sm:grid-cols-2">
-                  <div className="flex flex-col justify-between rounded-xl border border-slate-200 bg-white p-3.5">
+                  <div className="flex flex-col justify-between rounded-xl border border-slate-200 bg-white p-3.5 dark:border-slate-700 dark:bg-slate-900">
                     <div>
-                      <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+                      <p className="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
                         Versión local
                       </p>
-                      <ul className="mt-2 space-y-1 text-sm text-slate-800">
+                      <ul className="mt-2 space-y-1 text-sm text-slate-800 dark:text-slate-200">
                         {localLines.map((line, idx) => (
                           <li key={idx} className={idx === 0 ? 'font-medium' : ''}>
                             {line}
@@ -230,18 +230,18 @@ export function SyncConflictsModal({
                       type="button"
                       disabled={isBusy}
                       onClick={() => handleChoose(conflict.id, 'local')}
-                      className="mt-3 w-full rounded-xl bg-teal-700 px-3 py-2 text-xs font-semibold text-white transition hover:bg-teal-800 disabled:opacity-60"
+                      className="mt-3 w-full rounded-xl bg-teal-700 px-3 py-2 text-xs font-semibold text-white transition hover:bg-teal-800 disabled:opacity-60 dark:bg-teal-600 dark:hover:bg-teal-500"
                     >
                       Elegir versión local
                     </button>
                   </div>
 
-                  <div className="flex flex-col justify-between rounded-xl border border-slate-200 bg-white p-3.5">
+                  <div className="flex flex-col justify-between rounded-xl border border-slate-200 bg-white p-3.5 dark:border-slate-700 dark:bg-slate-900">
                     <div>
-                      <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+                      <p className="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
                         Versión remota
                       </p>
-                      <ul className="mt-2 space-y-1 text-sm text-slate-800">
+                      <ul className="mt-2 space-y-1 text-sm text-slate-800 dark:text-slate-200">
                         {remoteLines.map((line, idx) => (
                           <li key={idx} className={idx === 0 ? 'font-medium' : ''}>
                             {line}
@@ -253,7 +253,7 @@ export function SyncConflictsModal({
                       type="button"
                       disabled={isBusy}
                       onClick={() => handleChoose(conflict.id, 'remote')}
-                      className="mt-3 w-full rounded-xl border border-teal-700 bg-white px-3 py-2 text-xs font-semibold text-teal-800 transition hover:bg-teal-50 disabled:opacity-60"
+                      className="mt-3 w-full rounded-xl border border-teal-700 bg-white px-3 py-2 text-xs font-semibold text-teal-800 transition hover:bg-teal-50 disabled:opacity-60 dark:border-teal-500 dark:bg-slate-900 dark:text-teal-300 dark:hover:bg-teal-950/50"
                     >
                       Elegir versión remota
                     </button>

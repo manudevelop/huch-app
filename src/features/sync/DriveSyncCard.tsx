@@ -122,19 +122,28 @@ export function DriveSyncCard({
 
   const statusBadge =
     state.status === 'connected'
-      ? { label: 'Conectado', cls: 'bg-emerald-100 text-emerald-800' }
+      ? {
+          label: 'Conectado',
+          cls: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/70 dark:text-emerald-200',
+        }
       : state.status === 'oauth_connected_no_folder'
-        ? { label: 'Falta carpeta', cls: 'bg-amber-100 text-amber-800' }
-        : { label: 'Sin conectar', cls: 'bg-slate-100 text-slate-600' };
+        ? {
+            label: 'Falta carpeta',
+            cls: 'bg-amber-100 text-amber-800 dark:bg-amber-950/70 dark:text-amber-200',
+          }
+        : {
+            label: 'Sin conectar',
+            cls: 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300',
+          };
 
   return (
-    <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+    <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h2 className="text-base font-semibold text-slate-900">
+          <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100">
             Sincronización cifrada (Google Drive)
           </h2>
-          <p className="text-xs text-slate-500">
+          <p className="text-xs text-slate-500 dark:text-slate-400">
             Todos los deltas, snapshots y tickets se cifran en tu dispositivo con la
             clave maestra del hogar antes de subirlos a Drive.
           </p>
@@ -149,19 +158,19 @@ export function DriveSyncCard({
       {error && (
         <div
           role="alert"
-          className="mt-3 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-800"
+          className="mt-3 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-800 dark:border-rose-900 dark:bg-rose-950/50 dark:text-rose-200"
         >
           {error}
         </div>
       )}
       {feedback && (
-        <p className="mt-3 text-sm font-medium text-emerald-700">{feedback}</p>
+        <p className="mt-3 text-sm font-medium text-emerald-700 dark:text-emerald-400">{feedback}</p>
       )}
 
       {state.status === 'disconnected' && (
         <div className="mt-4 space-y-3">
           {!state.isOAuthConfigured && (
-            <p className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">
+            <p className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900 dark:border-amber-800 dark:bg-amber-950/50 dark:text-amber-200">
               Para activar Google Drive en este despliegue, configura{' '}
               <code>VITE_GOOGLE_CLIENT_ID</code>, <code>GOOGLE_CLIENT_ID</code> y{' '}
               <code>GOOGLE_CLIENT_SECRET</code> en Cloudflare Pages (consulta el README).
@@ -171,7 +180,7 @@ export function DriveSyncCard({
             type="button"
             disabled={busy || !state.isOAuthConfigured}
             onClick={handleConnect}
-            className="rounded-xl bg-teal-700 px-4 py-2 text-sm font-semibold text-white transition hover:bg-teal-800 disabled:cursor-not-allowed disabled:opacity-50"
+            className="rounded-xl bg-teal-700 px-4 py-2 text-sm font-semibold text-white transition hover:bg-teal-800 disabled:cursor-not-allowed disabled:opacity-50 dark:bg-teal-600 dark:hover:bg-teal-500"
           >
             Conectar Google Drive
           </button>
@@ -180,8 +189,8 @@ export function DriveSyncCard({
 
       {state.status === 'oauth_connected_no_folder' && (
         <div className="mt-4 space-y-4">
-          <div className="rounded-xl border border-slate-200 bg-slate-50 p-3.5">
-            <p className="text-xs font-medium text-slate-700">
+          <div className="rounded-xl border border-slate-200 bg-slate-50 p-3.5 dark:border-slate-800 dark:bg-slate-800/60">
+            <p className="text-xs font-medium text-slate-700 dark:text-slate-200">
               Opción 1: Crea una nueva carpeta del hogar en tu Drive y compártela con
               tus convivientes.
             </p>
@@ -189,7 +198,7 @@ export function DriveSyncCard({
               type="button"
               disabled={busy}
               onClick={handleCreateFolder}
-              className="mt-2.5 rounded-xl bg-teal-700 px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-teal-800 disabled:opacity-60"
+              className="mt-2.5 rounded-xl bg-teal-700 px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-teal-800 disabled:opacity-60 dark:bg-teal-600 dark:hover:bg-teal-500"
             >
               Crear carpeta del hogar
             </button>
@@ -197,12 +206,12 @@ export function DriveSyncCard({
 
           <form
             onSubmit={handleLinkFolderSubmit}
-            className="rounded-xl border border-slate-200 bg-slate-50 p-3.5"
+            className="rounded-xl border border-slate-200 bg-slate-50 p-3.5 dark:border-slate-800 dark:bg-slate-800/60"
             noValidate
           >
             <label
               htmlFor="drive-link-folder"
-              className="block text-xs font-medium text-slate-700"
+              className="block text-xs font-medium text-slate-700 dark:text-slate-200"
             >
               Opción 2: Enlace o ID de carpeta compartida existente
             </label>
@@ -213,12 +222,12 @@ export function DriveSyncCard({
                 value={folderInput}
                 onChange={(e) => setFolderInput(e.target.value)}
                 placeholder="https://drive.google.com/drive/folders/..."
-                className="flex-1 rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm"
+                className="flex-1 rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:placeholder:text-slate-500"
               />
               <button
                 type="submit"
                 disabled={busy}
-                className="rounded-xl border border-teal-700 bg-white px-3.5 py-2 text-xs font-semibold text-teal-800 hover:bg-teal-50 disabled:opacity-60"
+                className="rounded-xl border border-teal-700 bg-white px-3.5 py-2 text-xs font-semibold text-teal-800 hover:bg-teal-50 disabled:opacity-60 dark:border-teal-500 dark:bg-slate-900 dark:text-teal-300 dark:hover:bg-teal-950/50"
               >
                 Vincular carpeta
               </button>
@@ -229,7 +238,7 @@ export function DriveSyncCard({
             type="button"
             disabled={busy}
             onClick={onDisconnect}
-            className="text-xs font-medium text-rose-700 hover:underline"
+            className="text-xs font-medium text-rose-700 hover:underline dark:text-rose-400"
           >
             Desconectar Google Drive
           </button>
@@ -238,11 +247,11 @@ export function DriveSyncCard({
 
       {state.status === 'connected' && (
         <div className="mt-4 space-y-4">
-          <div className="rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-3 text-xs text-slate-700 space-y-1">
+          <div className="space-y-1 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-3 text-xs text-slate-700 dark:border-slate-800 dark:bg-slate-800/60 dark:text-slate-300">
             <p>
               <span className="font-semibold">Carpeta compartida:</span>{' '}
               {state.folderName ? `${state.folderName} · ` : ''}
-              <code className="rounded bg-white px-1.5 py-0.5 text-[11px]">
+              <code className="rounded bg-white px-1.5 py-0.5 text-[11px] dark:bg-slate-900 dark:text-slate-200">
                 {state.folderId}
               </code>
             </p>
@@ -251,19 +260,19 @@ export function DriveSyncCard({
               {formatSyncTimestamp(state.lastSyncedAt)}
             </p>
             {state.folderId && (
-              <p className="text-[11px] text-slate-500">
+              <p className="text-[11px] text-slate-500 dark:text-slate-400">
                 Comparte esta carpeta en Google Drive con tus convivientes y pásales el
                 ID o enlace junto con la clave maestra del hogar.
               </p>
             )}
           </div>
 
-          <label className="inline-flex cursor-pointer items-center gap-2 text-xs font-medium text-slate-700">
+          <label className="inline-flex cursor-pointer items-center gap-2 text-xs font-medium text-slate-700 dark:text-slate-300">
             <input
               type="checkbox"
               checked={state.autoSyncOnOnline}
               onChange={(e) => onToggleAutoSync(e.target.checked)}
-              className="rounded border-slate-300 text-teal-700 focus:ring-teal-600"
+              className="rounded border-slate-300 text-teal-700 focus:ring-teal-600 dark:border-slate-600"
             />
             Sincronizar automáticamente al recuperar conexión
           </label>
@@ -273,7 +282,7 @@ export function DriveSyncCard({
               type="button"
               disabled={busy}
               onClick={handleSyncClick}
-              className="rounded-xl bg-teal-700 px-4 py-2 text-xs font-semibold text-white transition hover:bg-teal-800 disabled:opacity-60 sm:text-sm"
+              className="rounded-xl bg-teal-700 px-4 py-2 text-xs font-semibold text-white transition hover:bg-teal-800 disabled:opacity-60 dark:bg-teal-600 dark:hover:bg-teal-500 sm:text-sm"
             >
               {busy ? 'Sincronizando...' : 'Sincronizar ahora'}
             </button>
@@ -282,7 +291,7 @@ export function DriveSyncCard({
               <button
                 type="button"
                 onClick={onOpenConflicts}
-                className="rounded-xl border border-amber-300 bg-amber-50 px-3.5 py-2 text-xs font-semibold text-amber-900 hover:bg-amber-100"
+                className="rounded-xl border border-amber-300 bg-amber-50 px-3.5 py-2 text-xs font-semibold text-amber-900 hover:bg-amber-100 dark:border-amber-800 dark:bg-amber-950/50 dark:text-amber-200 dark:hover:bg-amber-950"
               >
                 Revisar conflictos ({openConflictsCount})
               </button>
@@ -292,7 +301,7 @@ export function DriveSyncCard({
               type="button"
               disabled={busy}
               onClick={onDisconnect}
-              className="rounded-xl border border-rose-200 px-3.5 py-2 text-xs font-semibold text-rose-700 hover:bg-rose-50 disabled:opacity-60"
+              className="rounded-xl border border-rose-200 px-3.5 py-2 text-xs font-semibold text-rose-700 hover:bg-rose-50 disabled:opacity-60 dark:border-rose-900 dark:text-rose-300 dark:hover:bg-rose-950/50"
             >
               Desconectar Google Drive
             </button>
