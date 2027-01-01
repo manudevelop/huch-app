@@ -64,6 +64,7 @@ npm run preview
 | UI | `creation-modals-ui` | Completado | Creación de registros en diálogo modal accesible con botón contextual y FAB móvil en las 6 pestañas |
 | 7a | `sync-engine-conflicts` | Completado | `StorageProvider`, deltas/snapshots cifrados E2E, tickets diferidos, detección/resolución de conflictos `UUIDv5` y UI de conflictos |
 | 7b | `google-drive-oauth` | Completado | Adaptador de Google Drive, OAuth en Cloudflare Pages Functions, onboarding de 2.º dispositivo y tarjeta de sincronización |
+| UI | `sticky-header-and-user-theme` | Completado | Cabecera superior siempre fija, modal de ajustes personales por usuario y modo claro/oscuro/sistema local |
 
 ## Flujo de trabajo (Git Flow + OpenSpec)
 
