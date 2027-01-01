@@ -849,13 +849,22 @@ export function App({
     <div className="min-h-dvh w-full overflow-x-hidden bg-slate-50 text-slate-900">
       <header className="sticky top-0 z-10 border-b border-slate-200 bg-white/90 backdrop-blur">
         <div className="mx-auto flex max-w-4xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
-          <div className="min-w-0">
-            <h1 className="truncate text-lg font-semibold tracking-tight text-teal-800 sm:text-xl">
-              HuchApp
-            </h1>
-            <p className="truncate text-xs text-slate-500">
-              {household ? household.name : 'Economía doméstica compartida'}
-            </p>
+          <div className="flex min-w-0 items-center gap-3">
+            <img
+              src={`${import.meta.env.BASE_URL}icons/icon-192.png`}
+              alt="Logo de HuchApp"
+              width={40}
+              height={40}
+              className="h-10 w-10 shrink-0 rounded-xl object-cover shadow-xs ring-1 ring-black/5"
+            />
+            <div className="min-w-0">
+              <h1 className="truncate text-lg font-semibold tracking-tight text-teal-800 sm:text-xl">
+                HuchApp
+              </h1>
+              <p className="truncate text-xs text-slate-500">
+                {household ? household.name : 'Economía doméstica compartida'}
+              </p>
+            </div>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">

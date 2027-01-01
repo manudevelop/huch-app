@@ -1,1 +1,32 @@
 @import "tailwindcss";
+
+@theme {
+  /* Marca HuchApp — Paleta principal (Teal) */
+  --color-brand-primary: #0f766e;
+  --color-brand-primary-dark: #115e59;
+  --color-brand-accent: #14b8a6;
+  --color-brand-mint: #5eead4;
+  --color-brand-mint-soft: #ccfbf1;
+
+  /* Acento de ahorro / moneda (Dorado cálido) */
+  --color-brand-coin: #fbbf24;
+  --color-brand-coin-edge: #d97706;
+
+  /* Superficies y texto base (Slate) */
+  --color-surface-canvas: #f8fafc;
+  --color-surface-card: #ffffff;
+  --color-surface-subtle: #f1f5f9;
+  --color-border-default: #e2e8f0;
+  --color-ink-primary: #0f172a;
+  --color-ink-secondary: #475569;
+  --color-ink-muted: #64748b;
+}
+
+:root {
+  color-scheme: light;
+}
+
+body {
+  background-color: var(--color-surface-canvas);
+  color: var(--color-ink-primary);
+}
