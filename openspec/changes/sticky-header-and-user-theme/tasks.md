@@ -27,7 +27,7 @@
 ## 6. Validación integral y entrega por Pull Request
 
 - [x] 6.1 Ejecutar validación integral en local: `npm run typecheck`, `npm test`, `npm run build` y `openspec validate sticky-header-and-user-theme --strict`, verificando 0 errores y 0 advertencias.
-- [ ] 6.2 Hacer commit de los cambios en `feature/sticky-header-and-user-theme`, subir la rama al remoto y abrir la Pull Request hacia `develop` vinculada con `Closes #<issue>` verificando que GitHub Actions CI pase en verde.
+- [x] 6.2 Hacer commit de los cambios en `feature/sticky-header-and-user-theme`, subir la rama al remoto y abrir la Pull Request hacia `develop` vinculada con `Closes #<issue>` verificando que GitHub Actions CI pase en verde.
 
 ## Workflow follow-up
 
