@@ -30,7 +30,7 @@
 ## 6. Verificación integral y entrega Git Flow
 
 - [x] 6.1 Ejecutar la suite completa (`npm test`), comprobación de tipos (`npm run typecheck`) y compilación de producción (`npm run build`), verificando cero errores ni advertencias de tipos.
-- [ ] 6.2 Confirmar cambios en commits claros en `feature/local-backup-and-opfs-resilience`, abrir Pull Request hacia `develop` enlazando la GitHub Issue (`Closes #<n>`) y verificar que los checks de GitHub Actions CI pasan en verde.
+- [x] 6.2 Confirmar cambios en commits claros en `feature/local-backup-and-opfs-resilience`, abrir Pull Request hacia `develop` enlazando la GitHub Issue (`Closes #<n>`) y verificar que los checks de GitHub Actions CI pasan en verde.
 
 ## Workflow follow-up
 
