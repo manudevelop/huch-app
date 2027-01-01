@@ -1,12 +1,23 @@
-import { useState, type FormEvent } from 'react';
+import { useMemo, useState, type FormEvent } from 'react';
+import { Modal } from '../../shared/ui/Modal';
+import { MasterKeyLockedError } from '../receipts/receiptService';
 import type { DriveConnectionState } from './cloudSyncController';
+import {
+  createBrowserDriveConnectWarningStore,
+  type DriveConnectWarningStore,
+} from './driveConnectWarningStore';
 import type { SyncRunSummary } from './syncTypes';
 
 export interface DriveSyncCardProps {
   householdName: string;
   state: DriveConnectionState;
   openConflictsCount: number;
+  isPersistent?: boolean;
+  masterKeyUnlocked?: boolean;
+  warningStore?: DriveConnectWarningStore;
   onStartConnect: () => Promise<void>;
+  onDownloadBackup?: () => Promise<void>;
+  onUnlockMasterKey?: (passphrase: string) => Promise<boolean>;
   onCreateFolder: (folderName: string) => Promise<void>;
   onLinkFolder: (folderIdOrUrl: string) => void;
   onSyncNow: () => Promise<SyncRunSummary>;
@@ -29,7 +40,12 @@ export function DriveSyncCard({
   householdName,
   state,
   openConflictsCount,
+  isPersistent = true,
+  masterKeyUnlocked = true,
+  warningStore,
   onStartConnect,
+  onDownloadBackup,
+  onUnlockMasterKey,
   onCreateFolder,
   onLinkFolder,
   onSyncNow,
@@ -37,12 +53,24 @@ export function DriveSyncCard({
   onDisconnect,
   onOpenConflicts,
 }: DriveSyncCardProps) {
+  const activeWarningStore = useMemo(
+    () => warningStore ?? createBrowserDriveConnectWarningStore(),
+    [warningStore],
+  );
   const [folderInput, setFolderInput] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<string | null>(null);
 
-  async function handleConnect() {
+  const [warningOpen, setWarningOpen] = useState(false);
+  const [dontShowAgain, setDontShowAgain] = useState(false);
+  const [backupBusy, setBackupBusy] = useState(false);
+  const [backupFeedback, setBackupFeedback] = useState<string | null>(null);
+  const [backupError, setBackupError] = useState<string | null>(null);
+  const [needsUnlock, setNeedsUnlock] = useState(false);
+  const [unlockPassphrase, setUnlockPassphrase] = useState('');
+
+  async function executeConnect() {
     setError(null);
     setFeedback(null);
     setBusy(true);
@@ -56,6 +84,87 @@ export function DriveSyncCard({
       );
     } finally {
       setBusy(false);
+    }
+  }
+
+  async function handleConnectClick() {
+    const mustShowWarning = !isPersistent || !activeWarningStore.isDismissed();
+    if (mustShowWarning) {
+      setDontShowAgain(false);
+      setBackupFeedback(null);
+      setBackupError(null);
+      setNeedsUnlock(!masterKeyUnlocked);
+      setUnlockPassphrase('');
+      setWarningOpen(true);
+      return;
+    }
+    await executeConnect();
+  }
+
+  async function handleConfirmConnect() {
+    if (isPersistent && dontShowAgain) {
+      activeWarningStore.setDismissed(true);
+    }
+    setWarningOpen(false);
+    await executeConnect();
+  }
+
+  async function handleDownloadBackupInModal() {
+    if (!onDownloadBackup) return;
+    setBackupError(null);
+    setBackupFeedback(null);
+    setBackupBusy(true);
+    try {
+      await onDownloadBackup();
+      setBackupFeedback(
+        'Copia de seguridad descargada (.huchbackup). Guárdala junto con tu clave maestra.',
+      );
+      setNeedsUnlock(false);
+    } catch (err) {
+      if (err instanceof MasterKeyLockedError) {
+        setNeedsUnlock(true);
+        setBackupError(
+          'Desbloquea la clave maestra del hogar para cifrar y descargar la copia.',
+        );
+      } else {
+        setBackupError(
+          err instanceof Error
+            ? err.message
+            : 'No se pudo generar la copia de seguridad.',
+        );
+      }
+    } finally {
+      setBackupBusy(false);
+    }
+  }
+
+  async function handleUnlockAndDownload(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!onUnlockMasterKey) return;
+    setBackupError(null);
+    setBackupBusy(true);
+    try {
+      const ok = await onUnlockMasterKey(unlockPassphrase);
+      if (!ok) {
+        setBackupError('La clave maestra introducida no es correcta.');
+        return;
+      }
+      setUnlockPassphrase('');
+      setNeedsUnlock(false);
+      if (onDownloadBackup) {
+        await onDownloadBackup();
+        setBackupFeedback(
+          'Copia de seguridad descargada (.huchbackup). Guárdala junto con tu clave maestra.',
+        );
+      }
+    } catch (err) {
+      setBackupError(
+        err instanceof Error
+          ? err.message
+          : 'No se pudo desbloquear la clave maestra.',
+      );
+    } finally {
+      setBackupBusy(false);
     }
   }
 
@@ -170,7 +279,7 @@ export function DriveSyncCard({
           <button
             type="button"
             disabled={busy || !state.isOAuthConfigured}
-            onClick={handleConnect}
+            onClick={handleConnectClick}
             className="rounded-xl bg-teal-700 px-4 py-2 text-sm font-semibold text-white transition hover:bg-teal-800 disabled:cursor-not-allowed disabled:opacity-50"
           >
             Conectar Google Drive
@@ -299,6 +408,146 @@ export function DriveSyncCard({
           </div>
         </div>
       )}
+
+      <Modal
+        isOpen={warningOpen}
+        title={
+          isPersistent
+            ? 'Antes de conectar Google Drive'
+            : 'Aviso crítico: modo sin persistencia en disco'
+        }
+        onClose={() => setWarningOpen(false)}
+        disableClose={busy || backupBusy}
+        maxWidthClass="max-w-lg"
+      >
+        <div className="space-y-4 text-sm text-slate-700">
+          {!isPersistent ? (
+            <div
+              role="alert"
+              className="rounded-xl border border-rose-300 bg-rose-50 p-3.5 text-rose-900"
+            >
+              <p className="font-semibold">
+                Tus datos actuales están solo en memoria y se perderán al salir hacia
+                Google.
+              </p>
+              <p className="mt-1 text-xs">
+                Este navegador no tiene persistencia OPFS activa. Descarga primero una
+                copia de seguridad cifrada (<code>.huchbackup</code>) para poder
+                restaurar tus avances al volver.
+              </p>
+            </div>
+          ) : (
+            <div className="rounded-xl border border-amber-200 bg-amber-50 p-3.5 text-amber-950">
+              <p className="font-medium">
+                Al conectar Google Drive saldrás temporalmente de la aplicación para
+                autorizar tu cuenta.
+              </p>
+              <p className="mt-1 text-xs">
+                Aunque tus datos locales permanecen guardados en este dispositivo, te
+                recomendamos descargar antes una copia de seguridad cifrada de{' '}
+                <strong>{householdName}</strong> para evitar cualquier pérdida si
+                ocurriese un error inesperado.
+              </p>
+            </div>
+          )}
+
+          {backupError && (
+            <div
+              role="alert"
+              className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-800"
+            >
+              {backupError}
+            </div>
+          )}
+
+          {backupFeedback && (
+            <p className="rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-medium text-emerald-800">
+              {backupFeedback}
+            </p>
+          )}
+
+          {onDownloadBackup && !needsUnlock && (
+            <div>
+              <button
+                type="button"
+                disabled={backupBusy || busy}
+                onClick={handleDownloadBackupInModal}
+                className="w-full rounded-xl border border-teal-700 bg-teal-50 px-4 py-2.5 text-xs font-semibold text-teal-900 transition hover:bg-teal-100 disabled:opacity-60 sm:w-auto"
+              >
+                {backupBusy
+                  ? 'Generando copia...'
+                  : 'Descargar copia de seguridad'}
+              </button>
+            </div>
+          )}
+
+          {onDownloadBackup && needsUnlock && onUnlockMasterKey && (
+            <form
+              onSubmit={handleUnlockAndDownload}
+              className="space-y-2 rounded-xl border border-slate-200 bg-slate-50 p-3"
+            >
+              <label
+                htmlFor="drive-warning-unlock-key"
+                className="block text-xs font-medium text-slate-700"
+              >
+                Introduce la clave maestra para descargar la copia de seguridad
+              </label>
+              <div className="flex flex-col gap-2 sm:flex-row">
+                <input
+                  id="drive-warning-unlock-key"
+                  type="password"
+                  value={unlockPassphrase}
+                  onChange={(e) => setUnlockPassphrase(e.target.value)}
+                  placeholder="Clave maestra del hogar"
+                  className="flex-1 rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs"
+                />
+                <button
+                  type="submit"
+                  disabled={backupBusy || !unlockPassphrase}
+                  className="rounded-xl bg-teal-700 px-3.5 py-2 text-xs font-semibold text-white hover:bg-teal-800 disabled:opacity-60"
+                >
+                  Desbloquear y descargar
+                </button>
+              </div>
+            </form>
+          )}
+
+          {isPersistent && (
+            <label className="flex cursor-pointer items-center gap-2 text-xs font-medium text-slate-700">
+              <input
+                type="checkbox"
+                checked={dontShowAgain}
+                onChange={(e) => setDontShowAgain(e.target.checked)}
+                className="rounded border-slate-300 text-teal-700 focus:ring-teal-600"
+              />
+              No volver a mostrar este aviso preventivo
+            </label>
+          )}
+
+          <div className="flex flex-wrap justify-end gap-2 border-t border-slate-100 pt-3">
+            <button
+              type="button"
+              disabled={busy || backupBusy}
+              onClick={() => setWarningOpen(false)}
+              className="rounded-xl border border-slate-300 bg-white px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+            >
+              Cancelar
+            </button>
+            <button
+              type="button"
+              disabled={busy || backupBusy}
+              onClick={handleConfirmConnect}
+              className={
+                isPersistent
+                  ? 'rounded-xl bg-teal-700 px-4 py-2 text-xs font-semibold text-white hover:bg-teal-800'
+                  : 'rounded-xl bg-rose-700 px-4 py-2 text-xs font-semibold text-white hover:bg-rose-800'
+              }
+            >
+              Continuar con Google Drive
+            </button>
+          </div>
+        </div>
+      </Modal>
     </section>
   );
 }

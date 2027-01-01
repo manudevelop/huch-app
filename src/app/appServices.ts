@@ -3,6 +3,10 @@ import {
   type AccountService,
 } from '../features/accounts/accountService';
 import {
+  createBackupService,
+  type BackupService,
+} from '../features/backup/backupService';
+import {
   createBudgetService,
   type BudgetService,
 } from '../features/budgets/budgetService';
@@ -82,6 +86,7 @@ export interface AppServices {
   readonly receiptService: ReceiptService;
   readonly scheduledService: ScheduledService;
   readonly budgetService: BudgetService;
+  readonly backupService: BackupService;
   readonly syncService?: SyncService;
   readonly cloudSync: CloudSyncController;
 }
@@ -180,6 +185,15 @@ export async function createAppServices(
     db,
     receiptService,
   });
+  const backupService = createBackupService({
+    db,
+    blobStore,
+    keyVault,
+    getMasterKey: () => householdService.getMasterKey(),
+    onAfterRestore: () => {
+      cloudSync.disconnect();
+    },
+  });
   const syncService = options.storageProvider
     ? createSyncService({
         db,
@@ -204,12 +218,17 @@ export async function createAppServices(
     receiptService,
     scheduledService,
     budgetService: createBudgetService(db),
+    backupService,
     syncService,
     cloudSync,
   };
 }
 
 let browserServicesPromise: Promise<AppServices> | null = null;
+
+export function resetBrowserAppServices(): void {
+  browserServicesPromise = null;
+}
 
 export function createBrowserAppServices(): Promise<AppServices> {
   if (!browserServicesPromise) {
@@ -220,17 +239,22 @@ export function createBrowserAppServices(): Promise<AppServices> {
     const oauthApiBaseUrl =
       (import.meta.env.VITE_OAUTH_API_BASE as string | undefined) ?? '';
 
-    browserServicesPromise = createWorkerSqliteClient().then((db) =>
-      createAppServices(db, {
-        keyVault: createBrowserKeyVault(),
-        blobStore: createBrowserReceiptBlobStore(),
-        compressor: createBrowserImageCompressor(),
-        driveSessionStore,
-        drivePendingStore,
-        googleClientId,
-        oauthApiBaseUrl,
-      }),
-    );
+    browserServicesPromise = createWorkerSqliteClient()
+      .then((db) =>
+        createAppServices(db, {
+          keyVault: createBrowserKeyVault(),
+          blobStore: createBrowserReceiptBlobStore(),
+          compressor: createBrowserImageCompressor(),
+          driveSessionStore,
+          drivePendingStore,
+          googleClientId,
+          oauthApiBaseUrl,
+        }),
+      )
+      .catch((error) => {
+        browserServicesPromise = null;
+        throw error;
+      });
   }
   return browserServicesPromise;
 }

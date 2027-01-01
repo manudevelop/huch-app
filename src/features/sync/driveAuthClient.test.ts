@@ -4,6 +4,7 @@ import {
   GOOGLE_DRIVE_SCOPE,
 } from './driveAuthClient';
 import {
+  createBrowserPendingOAuthStore,
   createMemoryDriveSessionStore,
   createMemoryPendingOAuthStore,
 } from './driveSessionStore';
@@ -117,5 +118,60 @@ describe('driveAuthClient (OAuth 2.0 + PKCE S256)', () => {
     currentTime += 10_000;
     await authClient.getValidAccessToken({ forceRefresh: true });
     expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it('persiste el estado pendiente OAuth en localStorage (compartido entre pestañas/PWA) en lugar de sessionStorage', () => {
+    window.localStorage.clear();
+    window.sessionStorage.clear();
+
+    const store = createBrowserPendingOAuthStore();
+    store.save({
+      state: 'state-shared-123',
+      codeVerifier: 'verifier-abc',
+      redirectUri: 'https://huchapp.pages.dev/',
+      createdAt: 1_700_000_000_000,
+    });
+
+    expect(window.localStorage.getItem('huchapp.drive.oauth.pending.v1')).toContain(
+      'state-shared-123',
+    );
+    expect(window.sessionStorage.getItem('huchapp.drive.oauth.pending.v1')).toBeNull();
+
+    // Una nueva instancia en otra pestaña recupera el estado y al limpiar se borra
+    const otherTabStore = createBrowserPendingOAuthStore();
+    expect(otherTabStore.load()).toMatchObject({
+      state: 'state-shared-123',
+      codeVerifier: 'verifier-abc',
+    });
+    otherTabStore.clear();
+    expect(store.load()).toBeNull();
+  });
+
+  it('rechaza un callback OAuth cuando el estado pendiente superó los 15 minutos de vigencia y lo limpia', async () => {
+    let currentTime = 1_700_000_000_000;
+    const sessionStore = createMemoryDriveSessionStore();
+    const pendingStore = createMemoryPendingOAuthStore();
+    const fetchMock = vi.fn<typeof fetch>();
+
+    const authClient = createDriveAuthClient({
+      clientId: 'my-client-id',
+      sessionStore,
+      pendingStore,
+      fetchImpl: fetchMock,
+      now: () => currentTime,
+    });
+
+    const authUrl = await authClient.buildAuthorizationUrl('https://huchapp.pages.dev/');
+    const state = new URL(authUrl).searchParams.get('state')!;
+
+    // Avanzar más de 15 minutos (15m + 1s)
+    currentTime += 15 * 60 * 1000 + 1_000;
+
+    await expect(
+      authClient.handleCallback(`?code=late-code&state=${state}`),
+    ).rejects.toThrow(/caducad|expirad|seguridad/i);
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(pendingStore.load()).toBeNull();
+    expect(sessionStore.load()).toBeNull();
   });
 });

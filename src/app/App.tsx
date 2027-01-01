@@ -8,6 +8,8 @@ import {
 import { MembersPanel } from '../features/auth/MembersPanel';
 import type { Member } from '../features/auth/memberRepository';
 import { PinLoginView } from '../features/auth/PinLoginView';
+import { ImportBackupCard } from '../features/backup/ImportBackupCard';
+import { LocalBackupCard } from '../features/backup/LocalBackupCard';
 import type { BudgetProgress } from '../features/budgets/budgetService';
 import {
   BudgetsPanel,
@@ -23,6 +25,7 @@ import { HouseholdSettingsCard } from '../features/household/HouseholdSettingsCa
 import { HouseholdSetupForm } from '../features/household/HouseholdSetupForm';
 import type { Household } from '../features/household/householdRepository';
 import type { SetupHouseholdInput } from '../features/household/householdService';
+import { blobToUint8Array } from '../features/receipts/imageCompressor';
 import { MasterKeyLockedError } from '../features/receipts/receiptService';
 import type { VisibleScheduledRule } from '../features/scheduled/scheduledRepository';
 import type { PendingOccurrence } from '../features/scheduled/scheduledService';
@@ -49,10 +52,16 @@ import {
   type UpdateTransactionFormPayload,
 } from '../features/transactions/TransactionsPanel';
 import { ConnectivityBadge } from '../shared/connectivity/ConnectivityBadge';
-import { createBrowserAppServices, type AppServices } from './appServices';
+import { isOpfsLockedError } from '../infrastructure/db/opfsInit';
+import {
+  createBrowserAppServices,
+  resetBrowserAppServices,
+  type AppServices,
+} from './appServices';
 
 export interface AppProps {
   servicesFactory?: () => Promise<AppServices>;
+  navigateToUrl?: (url: string) => void;
 }
 
 type AppTab =
@@ -71,9 +80,18 @@ function getTodayIso(): string {
   return `${y}-${m}-${d}`;
 }
 
-export function App({ servicesFactory = createBrowserAppServices }: AppProps) {
+function defaultNavigateToUrl(url: string): void {
+  window.location.assign(url);
+}
+
+export function App({
+  servicesFactory = createBrowserAppServices,
+  navigateToUrl = defaultNavigateToUrl,
+}: AppProps) {
   const [services, setServices] = useState<AppServices | null>(null);
   const [initError, setInitError] = useState<string | null>(null);
+  const [initErrorIsOpfsLock, setInitErrorIsOpfsLock] = useState(false);
+  const [bootAttempt, setBootAttempt] = useState(0);
   const [household, setHousehold] = useState<Household | null>(null);
   const [members, setMembers] = useState<Member[]>([]);
   const [activeUser, setActiveUser] = useState<Member | null>(null);
@@ -99,7 +117,9 @@ export function App({ servicesFactory = createBrowserAppServices }: AppProps) {
     lastSyncedAt: null,
   });
   const [oauthNotice, setOauthNotice] = useState<string | null>(null);
-  const [onboardingMode, setOnboardingMode] = useState<'create' | 'join'>('create');
+  const [onboardingMode, setOnboardingMode] = useState<
+    'create' | 'restore' | 'join'
+  >('create');
   const [masterKeyUnlocked, setMasterKeyUnlocked] = useState(true);
   const [loading, setLoading] = useState(true);
 
@@ -172,6 +192,7 @@ export function App({ servicesFactory = createBrowserAppServices }: AppProps) {
     async function boot() {
       setLoading(true);
       setInitError(null);
+      setInitErrorIsOpfsLock(false);
       try {
         const svc = await servicesFactory();
         if (cancelled) {
@@ -206,6 +227,7 @@ export function App({ servicesFactory = createBrowserAppServices }: AppProps) {
         }
       } catch (err) {
         if (!cancelled) {
+          setInitErrorIsOpfsLock(isOpfsLockedError(err));
           setInitError(
             err instanceof Error
               ? err.message
@@ -223,7 +245,32 @@ export function App({ servicesFactory = createBrowserAppServices }: AppProps) {
     return () => {
       cancelled = true;
     };
-  }, [servicesFactory, loadBaseState]);
+  }, [servicesFactory, loadBaseState, bootAttempt]);
+
+  useEffect(() => {
+    if (!services || typeof window === 'undefined') {
+      return;
+    }
+
+    function handlePageHide() {
+      if (servicesFactory === createBrowserAppServices) {
+        resetBrowserAppServices();
+      }
+      void services!.db.close();
+    }
+
+    window.addEventListener('pagehide', handlePageHide);
+    return () => {
+      window.removeEventListener('pagehide', handlePageHide);
+    };
+  }, [services, servicesFactory]);
+
+  function handleRetryInit() {
+    if (servicesFactory === createBrowserAppServices) {
+      resetBrowserAppServices();
+    }
+    setBootAttempt((prev) => prev + 1);
+  }
 
   function lockSession() {
     setActiveUser(null);
@@ -376,7 +423,11 @@ export function App({ servicesFactory = createBrowserAppServices }: AppProps) {
     if (!services || typeof window === 'undefined') return;
     const redirectUri = `${window.location.origin}${window.location.pathname}`;
     const authUrl = await services.cloudSync.buildConnectUrl(redirectUri);
-    window.location.assign(authUrl);
+    if (servicesFactory === createBrowserAppServices) {
+      resetBrowserAppServices();
+    }
+    await services.db.close();
+    navigateToUrl(authUrl);
   }
 
   async function handleCreateDriveFolder(folderName: string) {
@@ -429,6 +480,42 @@ export function App({ servicesFactory = createBrowserAppServices }: AppProps) {
     const linked = services.cloudSync.linkHouseholdFolder(folderIdOrUrl);
     setDriveState(linked);
     await services.cloudSync.hydrateExistingHousehold(masterPassphrase);
+    await loadBaseState(services);
+  }
+
+  async function handleDownloadBackup() {
+    if (!services) {
+      throw new Error('Los servicios de la aplicación aún no están listos.');
+    }
+    try {
+      const result = await services.backupService.exportBackup();
+      if (typeof document !== 'undefined' && typeof URL !== 'undefined') {
+        const blob = new Blob([result.bytes], { type: 'application/json' });
+        const objectUrl = URL.createObjectURL(blob);
+        const anchor = document.createElement('a');
+        anchor.href = objectUrl;
+        anchor.download = result.filename;
+        anchor.style.display = 'none';
+        document.body.appendChild(anchor);
+        anchor.click();
+        document.body.removeChild(anchor);
+        URL.revokeObjectURL(objectUrl);
+      }
+    } catch (err) {
+      if (err instanceof MasterKeyLockedError) {
+        setMasterKeyUnlocked(false);
+      }
+      throw err;
+    }
+  }
+
+  async function handleRestoreBackup(file: File, masterPassphrase: string) {
+    if (!services) {
+      throw new Error('Los servicios de la aplicación aún no están listos.');
+    }
+    const bytes = await blobToUint8Array(file);
+    await services.backupService.restoreBackup(bytes, masterPassphrase);
+    lockSession();
     await loadBaseState(services);
   }
 
@@ -862,10 +949,32 @@ export function App({ servicesFactory = createBrowserAppServices }: AppProps) {
         {!loading && initError && (
           <section
             role="alert"
-            className="rounded-2xl border border-rose-200 bg-rose-50 p-6 text-sm text-rose-800"
+            className={
+              initErrorIsOpfsLock
+                ? 'rounded-2xl border border-amber-300 bg-amber-50 p-6 text-sm text-amber-950'
+                : 'rounded-2xl border border-rose-200 bg-rose-50 p-6 text-sm text-rose-800'
+            }
           >
-            <p className="font-semibold">Error al abrir la base de datos local</p>
+            <p className="font-semibold">
+              {initErrorIsOpfsLock
+                ? 'HuchApp ya está abierta en otra pestaña o ventana'
+                : 'Error al abrir la base de datos local'}
+            </p>
             <p className="mt-1">{initError}</p>
+            {initErrorIsOpfsLock && (
+              <p className="mt-2 text-xs text-amber-900">
+                Tus datos locales siguen intactos y no se han borrado. Cierra las
+                demás pestañas o ventanas donde tengas abierta HuchApp y pulsa
+                Reintentar.
+              </p>
+            )}
+            <button
+              type="button"
+              onClick={handleRetryInit}
+              className="mt-4 rounded-xl bg-teal-700 px-4 py-2 text-xs font-semibold text-white transition hover:bg-teal-800"
+            >
+              Reintentar
+            </button>
           </section>
         )}
 
@@ -901,6 +1010,17 @@ export function App({ servicesFactory = createBrowserAppServices }: AppProps) {
               </button>
               <button
                 type="button"
+                onClick={() => setOnboardingMode('restore')}
+                className={
+                  onboardingMode === 'restore'
+                    ? 'rounded-xl bg-teal-700 px-4 py-2 text-sm font-semibold text-white'
+                    : 'rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50'
+                }
+              >
+                Importar copia de seguridad
+              </button>
+              <button
+                type="button"
                 onClick={() => setOnboardingMode('join')}
                 className={
                   onboardingMode === 'join'
@@ -914,6 +1034,8 @@ export function App({ servicesFactory = createBrowserAppServices }: AppProps) {
 
             {onboardingMode === 'create' ? (
               <HouseholdSetupForm onSubmit={handleSetupHousehold} />
+            ) : onboardingMode === 'restore' ? (
+              <ImportBackupCard onImportBackup={handleRestoreBackup} />
             ) : (
               <JoinHouseholdDriveCard
                 state={driveState}
@@ -1035,11 +1157,22 @@ export function App({ servicesFactory = createBrowserAppServices }: AppProps) {
               household={household}
               onRenameHousehold={handleRenameHousehold}
             />
+            <LocalBackupCard
+              householdName={household.name}
+              masterKeyUnlocked={masterKeyUnlocked}
+              onDownloadBackup={handleDownloadBackup}
+              onUnlockMasterKey={handleUnlockMasterKey}
+              onRestoreBackup={handleRestoreBackup}
+            />
             <DriveSyncCard
               householdName={household.name}
               state={driveState}
               openConflictsCount={conflicts.length}
+              isPersistent={services?.isPersistent ?? true}
+              masterKeyUnlocked={masterKeyUnlocked}
               onStartConnect={handleStartDriveConnect}
+              onDownloadBackup={handleDownloadBackup}
+              onUnlockMasterKey={handleUnlockMasterKey}
               onCreateFolder={handleCreateDriveFolder}
               onLinkFolder={handleLinkDriveFolder}
               onSyncNow={handleSyncNow}

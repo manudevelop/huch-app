@@ -1,5 +1,10 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
+  isOpfsLockedError,
+  OPFS_LOCKED_ERROR_CODE,
+  OpfsLockedError,
+} from './opfsInit';
+import {
   createWorkerSqliteClient,
   type SqliteWorkerRequest,
   type SqliteWorkerResponse,
@@ -96,5 +101,48 @@ describe('sqliteClient (Worker RPC)', () => {
     const closeSpy = vi.spyOn(fakeWorker, 'terminate');
     await client.close();
     expect(closeSpy).toHaveBeenCalledTimes(1);
+  });
+
+  it('propaga OpfsLockedError y termina el worker cuando init falla con OPFS_LOCKED', async () => {
+    const fakeWorker = new FakeWorker((req) => {
+      if (req.type === 'init') {
+        return {
+          id: req.id,
+          ok: false,
+          error: 'OPFS bloqueado por otra pestaña.',
+          code: OPFS_LOCKED_ERROR_CODE,
+        };
+      }
+      return { id: req.id, ok: true, result: undefined };
+    });
+
+    let caught: unknown;
+    try {
+      await createWorkerSqliteClient(() => fakeWorker);
+    } catch (err) {
+      caught = err;
+    }
+
+    expect(caught).toBeInstanceOf(OpfsLockedError);
+    expect(isOpfsLockedError(caught)).toBe(true);
+    expect(fakeWorker.terminated).toBe(true);
+  });
+
+  it('envía close al worker de forma idempotente antes de terminarlo', async () => {
+    const fakeWorker = new FakeWorker((req) => {
+      if (req.type === 'init') {
+        return { id: req.id, ok: true, result: { persistent: true } };
+      }
+      return { id: req.id, ok: true, result: undefined };
+    });
+
+    const client = await createWorkerSqliteClient(() => fakeWorker);
+    const terminateSpy = vi.spyOn(fakeWorker, 'terminate');
+
+    await client.close();
+    await client.close();
+
+    expect(fakeWorker.received.filter((r) => r.type === 'close')).toHaveLength(1);
+    expect(terminateSpy).toHaveBeenCalledTimes(1);
   });
 });

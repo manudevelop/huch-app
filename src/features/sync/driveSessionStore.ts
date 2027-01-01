@@ -98,13 +98,13 @@ export function createMemoryPendingOAuthStore(): PendingOAuthStore {
 }
 
 export function createBrowserPendingOAuthStore(): PendingOAuthStore {
-  if (typeof window === 'undefined' || !window.sessionStorage) {
+  if (typeof window === 'undefined' || !window.localStorage) {
     return createMemoryPendingOAuthStore();
   }
   return {
     load() {
       try {
-        const raw = window.sessionStorage.getItem(PENDING_OAUTH_KEY);
+        const raw = window.localStorage.getItem(PENDING_OAUTH_KEY);
         if (!raw) return null;
         const parsed = JSON.parse(raw) as Partial<PendingOAuthState>;
         if (
@@ -125,10 +125,10 @@ export function createBrowserPendingOAuthStore(): PendingOAuthStore {
       }
     },
     save(pending) {
-      window.sessionStorage.setItem(PENDING_OAUTH_KEY, JSON.stringify(pending));
+      window.localStorage.setItem(PENDING_OAUTH_KEY, JSON.stringify(pending));
     },
     clear() {
-      window.sessionStorage.removeItem(PENDING_OAUTH_KEY);
+      window.localStorage.removeItem(PENDING_OAUTH_KEY);
     },
   };
 }
