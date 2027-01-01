@@ -1,0 +1,396 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#0f766e" />
+    <meta
+      name="description"
+      content="Política de privacidad de HuchApp: almacenamiento local-first, cifrado de extremo a extremo y uso limitado de Google Drive."
+    />
+    <link rel="icon" type="image/svg+xml" href="../favicon.svg" />
+    <link rel="apple-touch-icon" href="../icons/icon-192.png" />
+    <title>Política de privacidad — HuchApp</title>
+    <style>
+      :root {
+        color-scheme: light dark;
+        --brand-primary: #0f766e;
+        --brand-primary-dark: #115e59;
+        --brand-accent: #14b8a6;
+        --brand-mint: #5eead4;
+        --brand-soft: #f0fdfa;
+        --brand-soft-border: #99f6e4;
+        --canvas: #f8fafc;
+        --card: #ffffff;
+        --border: #e2e8f0;
+        --ink: #0f172a;
+        --ink-secondary: #334155;
+        --ink-muted: #64748b;
+      }
+
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --brand-primary: #14b8a6;
+          --brand-primary-dark: #5eead4;
+          --brand-soft: #042f2e;
+          --brand-soft-border: #115e59;
+          --canvas: #020617;
+          --card: #0f172a;
+          --border: #1e293b;
+          --ink: #f8fafc;
+          --ink-secondary: #cbd5e1;
+          --ink-muted: #94a3b8;
+        }
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      body {
+        margin: 0;
+        font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+        line-height: 1.65;
+        background: var(--canvas);
+        color: var(--ink);
+        -webkit-font-smoothing: antialiased;
+      }
+
+      header {
+        border-bottom: 1px solid var(--border);
+        background: var(--card);
+      }
+
+      .header-inner {
+        max-width: 52rem;
+        margin: 0 auto;
+        padding: 1rem 1.25rem;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.75rem;
+      }
+
+      .brand {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.75rem;
+        text-decoration: none;
+        color: inherit;
+      }
+
+      .brand img {
+        width: 40px;
+        height: 40px;
+        border-radius: 0.75rem;
+        display: block;
+      }
+
+      .brand-title {
+        font-size: 1.125rem;
+        font-weight: 700;
+        color: var(--brand-primary-dark);
+        margin: 0;
+        line-height: 1.2;
+      }
+
+      .brand-sub {
+        font-size: 0.75rem;
+        color: var(--ink-muted);
+        margin: 0;
+      }
+
+      .top-nav {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.5rem;
+      }
+
+      .nav-link {
+        display: inline-flex;
+        align-items: center;
+        padding: 0.45rem 0.85rem;
+        border-radius: 0.65rem;
+        border: 1px solid var(--border);
+        font-size: 0.8125rem;
+        font-weight: 600;
+        color: var(--ink-secondary);
+        text-decoration: none;
+      }
+
+      .nav-link:hover {
+        border-color: var(--brand-accent);
+        color: var(--brand-primary-dark);
+      }
+
+      .nav-link-primary {
+        background: #0f766e;
+        border-color: #0f766e;
+        color: #ffffff;
+      }
+
+      .nav-link-primary:hover {
+        background: #115e59;
+        color: #ffffff;
+      }
+
+      main {
+        max-width: 52rem;
+        margin: 0 auto;
+        padding: 2rem 1.25rem 3rem;
+      }
+
+      article {
+        background: var(--card);
+        border: 1px solid var(--border);
+        border-radius: 1rem;
+        padding: 1.75rem;
+      }
+
+      @media (min-width: 640px) {
+        article {
+          padding: 2.5rem;
+        }
+      }
+
+      h1 {
+        margin: 0 0 0.5rem;
+        font-size: 1.75rem;
+        line-height: 1.25;
+        color: var(--ink);
+      }
+
+      .meta {
+        margin: 0 0 1.5rem;
+        font-size: 0.875rem;
+        color: var(--ink-muted);
+      }
+
+      .highlight {
+        margin: 1.5rem 0;
+        padding: 1rem 1.25rem;
+        border-radius: 0.75rem;
+        background: var(--brand-soft);
+        border: 1px solid var(--brand-soft-border);
+        font-size: 0.9375rem;
+        color: var(--ink);
+      }
+
+      h2 {
+        margin: 2rem 0 0.65rem;
+        font-size: 1.15rem;
+        color: var(--brand-primary-dark);
+      }
+
+      p,
+      li {
+        color: var(--ink-secondary);
+        font-size: 0.96875rem;
+      }
+
+      ul {
+        padding-left: 1.25rem;
+        margin: 0.5rem 0 1rem;
+      }
+
+      li {
+        margin-bottom: 0.45rem;
+      }
+
+      a {
+        color: var(--brand-primary);
+        text-underline-offset: 2px;
+      }
+
+      code {
+        font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+        font-size: 0.875em;
+        padding: 0.1rem 0.35rem;
+        border-radius: 0.35rem;
+        background: var(--canvas);
+        border: 1px solid var(--border);
+      }
+
+      footer {
+        max-width: 52rem;
+        margin: 1.5rem auto 0;
+        padding: 0 0.25rem;
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: space-between;
+        gap: 0.75rem;
+        font-size: 0.8125rem;
+        color: var(--ink-muted);
+      }
+
+      footer nav {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 1rem;
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <div class="header-inner">
+        <a class="brand" href="../">
+          <img src="../icons/icon-192.png" alt="Logotipo de HuchApp" width="40" height="40" />
+          <div>
+            <p class="brand-title">HuchApp</p>
+            <p class="brand-sub">Economía doméstica compartida y privada</p>
+          </div>
+        </a>
+        <nav class="top-nav" aria-label="Navegación legal">
+          <a class="nav-link" href="../condiciones/">Condiciones del servicio</a>
+          <a class="nav-link" href="https://manudev.es/huchapp/" rel="noopener noreferrer">Web de HuchApp</a>
+          <a class="nav-link nav-link-primary" href="../">Abrir HuchApp</a>
+        </nav>
+      </div>
+    </header>
+
+    <main>
+      <article>
+        <h1>Política de privacidad</h1>
+        <p class="meta">
+          Última actualización: enero de 2027 · Titular: <strong>Manuel David Ruiz Rubio</strong> ·
+          Contacto: <a href="mailto:manolo.developer@gmail.com">manolo.developer@gmail.com</a>
+        </p>
+
+        <div class="highlight">
+          <strong>Resumen directo:</strong> HuchApp es una aplicación <em>local-first</em> sin servidores de base de
+          datos propios. Tus datos financieros se guardan en tu propio dispositivo y, si decides activar la
+          sincronización opcional con Google Drive, se cifran de extremo a extremo en tu navegador antes de subirse a tu
+          propia carpeta de Drive.
+        </div>
+
+        <h2>1. Responsable y contacto</h2>
+        <p>
+          La aplicación web progresiva <strong>HuchApp</strong> (accesible en
+          <a href="https://huchapp.manudev.es/">https://huchapp.manudev.es/</a> y presentada en
+          <a href="https://manudev.es/huchapp/">https://manudev.es/huchapp/</a>) es desarrollada y mantenida por
+          <strong>Manuel David Ruiz Rubio</strong>. Para cualquier consulta, solicitud de soporte o cuestión relacionada
+          con la privacidad, puedes escribir a
+          <a href="mailto:manolo.developer@gmail.com">manolo.developer@gmail.com</a>.
+        </p>
+
+        <h2>2. Qué datos tratamos y dónde se almacenan</h2>
+        <p>
+          HuchApp está diseñada para que la información económica de tu hogar permanezca siempre bajo tu control:
+        </p>
+        <ul>
+          <li>
+            <strong>Almacenamiento local en el dispositivo:</strong> cuentas, categorías, movimientos, transferencias,
+            presupuestos, movimientos planificados, perfiles de miembros del hogar y tickets adjuntos se almacenan
+            localmente en tu navegador mediante <code>SQLite WASM</code> sobre el sistema de archivos privado de origen
+            (<code>OPFS</code>).
+          </li>
+          <li>
+            <strong>PIN de miembros y preferencias locales:</strong> el PIN numérico de cada conviviente se almacena
+            únicamente como hash criptográfico derivado localmente (<code>PBKDF2</code> con sal única). Las preferencias
+            de apariencia (tema claro/oscuro) y el estado de sesión de Drive se guardan localmente en el navegador.
+          </li>
+          <li>
+            <strong>Cifrado de extremo a extremo (E2E):</strong> los tickets adjuntos, las copias de seguridad locales
+            (<code>.huchbackup</code>) y todos los archivos sincronizados con Google Drive (manifiesto, deltas y
+            instantáneas) se cifran en tu navegador con <code>PBKDF2-HMAC-SHA256</code> y <code>AES-256-GCM</code>
+            utilizando la clave maestra de tu hogar.
+          </li>
+          <li>
+            <strong>Sin base de datos ni analítica propia:</strong> HuchApp no dispone de servidores propios de base de
+            datos, no envía telemetría ni rastreadores publicitarios, y el titular nunca tiene acceso a tu clave maestra,
+            a tu PIN ni al contenido de tus finanzas domésticas.
+          </li>
+        </ul>
+
+        <h2>3. Uso de Google Drive y datos de usuario de Google</h2>
+        <p>
+          La conexión con <strong>Google Drive</strong> es totalmente opcional y se utiliza exclusivamente para permitir
+          que sincronices los archivos cifrados de tu hogar entre tus dispositivos y con los convivientes con los que
+          compartas explícitamente la carpeta del hogar.
+        </p>
+        <ul>
+          <li>
+            <strong>Alcance y operación:</strong> tras tu autorización explícita mediante OAuth 2.0 con PKCE, HuchApp
+            crea o vincula únicamente la carpeta de Google Drive que tú indiques para leer, escribir y actualizar los
+            archivos cifrados del hogar (<code>manifest.json</code> y subcarpetas <code>changes/</code>,
+            <code>snapshots/</code> y <code>receipts/</code>). HuchApp no examina, indexa ni modifica otros archivos de
+            tu Google Drive.
+          </li>
+          <li>
+            <strong>Intercambio OAuth sin estado:</strong> los endpoints
+            <code>/api/auth/google/exchange</code> y <code>/api/auth/google/refresh</code> desplegados en Cloudflare
+            Workers son 100 % <strong>sin estado</strong>: únicamente reenvían el intercambio y la renovación de tokens
+            OAuth contra Google para proteger el secreto de cliente OAuth, sin registrar ni almacenar tokens, claves
+            maestras ni datos financieros.
+          </li>
+          <li>
+            <strong>No cesión ni usos secundarios:</strong> los datos accesibles a través de Google Drive nunca se
+            venden, alquilan, ceden a terceros, usan para publicidad personalizada ni se emplean para entrenar modelos
+            de inteligencia artificial o aprendizaje automático.
+          </li>
+          <li>
+            <strong>Cumplimiento de la política de Google:</strong> el uso y la transferencia por parte de HuchApp de
+            cualquier información recibida de las API de Google se ajustan a la
+            <a
+              href="https://developers.google.com/terms/api-services-user-data-policy"
+              target="_blank"
+              rel="noopener noreferrer"
+              >Google API Services User Data Policy</a
+            >, incluidos los requisitos de uso limitado (<strong>Limited Use</strong>).
+          </li>
+        </ul>
+
+        <h2>4. Copias de seguridad, conservación y eliminación de datos</h2>
+        <ul>
+          <li>
+            <strong>Datos locales:</strong> permanecen en tu dispositivo hasta que borres los datos del sitio en tu
+            navegador o desinstales la aplicación.
+          </li>
+          <li>
+            <strong>Desconexión de Google Drive:</strong> puedes desconectar Google Drive en cualquier momento desde la
+            pestaña <em>Hogar</em> de HuchApp; esto elimina los tokens guardados localmente sin borrar tus datos
+            locales.
+          </li>
+          <li>
+            <strong>Revocación desde Google y borrado en la nube:</strong> puedes revocar el acceso de HuchApp en
+            cualquier momento desde
+            <a
+              href="https://myaccount.google.com/permissions"
+              target="_blank"
+              rel="noopener noreferrer"
+              >https://myaccount.google.com/permissions</a
+            >
+            y eliminar manualmente la carpeta del hogar en tu Google Drive si deseas borrar los archivos cifrados en la
+            nube.
+          </li>
+        </ul>
+
+        <h2>5. Seguridad</h2>
+        <p>
+          Toda comunicación con Google y con los endpoints OAuth se realiza sobre <code>HTTPS</code>. El cifrado de
+          extremo a extremo garantiza que los archivos depositados en Google Drive resulten ilegibles sin la clave
+          maestra del hogar. Recomendamos proteger el acceso a tus dispositivos y guardar en lugar seguro tu clave
+          maestra y tus copias de seguridad locales.
+        </p>
+
+        <h2>6. Cambios en esta política</h2>
+        <p>
+          Esta Política de privacidad puede actualizarse si cambian las capacidades técnicas o integraciones de HuchApp.
+          La versión vigente estará siempre publicada de forma pública en esta dirección junto con su fecha de última
+          actualización.
+        </p>
+      </article>
+
+      <footer>
+        <span>© 2027 Manuel David Ruiz Rubio · HuchApp</span>
+        <nav aria-label="Enlaces del pie">
+          <a href="../">Volver a HuchApp</a>
+          <a href="../condiciones/">Condiciones del servicio</a>
+          <a href="https://manudev.es/huchapp/" rel="noopener noreferrer">manudev.es/huchapp</a>
+          <a href="mailto:manolo.developer@gmail.com">Soporte</a>
+        </nav>
+      </footer>
+    </main>
+  </body>
+</html>

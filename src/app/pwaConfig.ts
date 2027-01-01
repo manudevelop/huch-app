@@ -9,8 +9,13 @@ export function normalizeBasePath(basePath = '/'): string {
   return withLeadingSlash.endsWith('/') ? withLeadingSlash : `${withLeadingSlash}/`;
 }
 
+function escapeRegExp(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
 export function createPwaOptions(basePath = '/'): Partial<VitePWAOptions> {
   const base = normalizeBasePath(basePath);
+  const escapedBase = escapeRegExp(base);
 
   return {
     registerType: 'autoUpdate',
@@ -47,6 +52,11 @@ export function createPwaOptions(basePath = '/'): Partial<VitePWAOptions> {
     workbox: {
       globPatterns: ['**/*.{js,css,html,ico,png,svg,wasm}'],
       navigateFallback: `${base}index.html`,
+      navigateFallbackDenylist: [
+        new RegExp(`^${escapedBase}api(?:/|$)`),
+        new RegExp(`^${escapedBase}privacidad(?:/|$)`),
+        new RegExp(`^${escapedBase}condiciones(?:/|$)`),
+      ],
     },
   };
 }

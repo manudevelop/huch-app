@@ -1,4 +1,5 @@
 import { useMemo, useState, type FormEvent } from 'react';
+import { getLegalLinks } from '../../shared/legal/legalLinks';
 import { Modal } from '../../shared/ui/Modal';
 import { MasterKeyLockedError } from '../receipts/receiptService';
 import type { DriveConnectionState } from './cloudSyncController';
@@ -53,6 +54,7 @@ export function DriveSyncCard({
   onDisconnect,
   onOpenConflicts,
 }: DriveSyncCardProps) {
+  const legalLinks = getLegalLinks();
   const activeWarningStore = useMemo(
     () => warningStore ?? createBrowserDriveConnectWarningStore(),
     [warningStore],
@@ -293,6 +295,27 @@ export function DriveSyncCard({
           >
             Conectar Google Drive
           </button>
+          <p className="text-xs text-slate-500 dark:text-slate-400">
+            Al conectar Google Drive aceptas el tratamiento descrito en nuestra{' '}
+            <a
+              href={legalLinks.privacyUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="font-medium text-teal-700 underline underline-offset-2 hover:text-teal-800 dark:text-teal-400 dark:hover:text-teal-300"
+            >
+              Política de privacidad
+            </a>{' '}
+            y las{' '}
+            <a
+              href={legalLinks.termsUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="font-medium text-teal-700 underline underline-offset-2 hover:text-teal-800 dark:text-teal-400 dark:hover:text-teal-300"
+            >
+              Condiciones del servicio
+            </a>
+            .
+          </p>
         </div>
       )}
 

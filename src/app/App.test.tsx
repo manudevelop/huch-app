@@ -1294,4 +1294,58 @@ describe('App', () => {
     await screen.findByText(/sesión: ana/i);
     expect(document.documentElement.classList.contains('dark')).toBe(true);
   }, 15_000);
+
+  it('muestra enlaces legales y de marca en el pie de página durante onboarding, acceso por PIN y sesión activa', async () => {
+    setNavigatorOnline(true);
+    const user = userEvent.setup();
+
+    render(<App servicesFactory={createTestServicesFactory(true)} />);
+
+    const assertFooterLinks = () => {
+      const footer = screen.getByRole('contentinfo');
+      const privacyLink = within(footer).getByRole('link', {
+        name: /política de privacidad/i,
+      });
+      const termsLink = within(footer).getByRole('link', {
+        name: /condiciones del servicio/i,
+      });
+      const landingLink = within(footer).getByRole('link', {
+        name: /web de huchapp/i,
+      });
+
+      expect(privacyLink).toHaveAttribute('href', '/privacidad/');
+      expect(privacyLink).toHaveAttribute('target', '_blank');
+      expect(privacyLink).toHaveAttribute('rel', 'noopener noreferrer');
+
+      expect(termsLink).toHaveAttribute('href', '/condiciones/');
+      expect(termsLink).toHaveAttribute('target', '_blank');
+      expect(termsLink).toHaveAttribute('rel', 'noopener noreferrer');
+
+      expect(landingLink).toHaveAttribute('href', 'https://manudev.es/huchapp/');
+      expect(landingLink).toHaveAttribute('target', '_blank');
+      expect(landingLink).toHaveAttribute('rel', 'noopener noreferrer');
+    };
+
+    // 1. Onboarding
+    await screen.findByRole('heading', { name: /configura tu hogar/i });
+    assertFooterLinks();
+
+    // 2. Sesión activa tras crear hogar
+    await user.type(screen.getByLabelText(/nombre del hogar/i), 'Casa Legal');
+    await user.type(screen.getByLabelText(/^clave maestra/i), 'clave-legal-2027');
+    await user.type(
+      screen.getByLabelText(/confirmar clave maestra/i),
+      'clave-legal-2027',
+    );
+    await user.type(screen.getByLabelText(/tu nombre/i), 'Ana');
+    await user.type(screen.getByLabelText(/^tu pin/i), '1234');
+    await user.click(screen.getByRole('button', { name: /crear hogar/i }));
+    await screen.findByText(/sesión: ana/i);
+    assertFooterLinks();
+
+    // 3. Pantalla de acceso por PIN tras bloquear sesión
+    await user.click(screen.getByRole('button', { name: /cambiar usuario/i }));
+    await screen.findByRole('heading', { name: /casa legal/i });
+    assertFooterLinks();
+  }, 15_000);
 });

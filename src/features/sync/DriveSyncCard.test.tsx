@@ -262,4 +262,38 @@ describe('DriveSyncCard', () => {
     await user.click(screen.getByRole('button', { name: /desconectar google drive/i }));
     expect(onDisconnect).toHaveBeenCalledTimes(1);
   });
+
+  it('muestra enlaces accesibles a Política de privacidad y Condiciones del servicio junto al flujo de conexión', () => {
+    render(
+      <DriveSyncCard
+        householdName="Casa Ruiz"
+        state={{
+          status: 'disconnected',
+          isOAuthConfigured: true,
+          folderId: null,
+          folderName: null,
+          autoSyncOnOnline: true,
+          lastSyncedAt: null,
+        }}
+        openConflictsCount={0}
+        onStartConnect={vi.fn()}
+        onCreateFolder={vi.fn()}
+        onLinkFolder={vi.fn()}
+        onSyncNow={vi.fn()}
+        onToggleAutoSync={vi.fn()}
+        onDisconnect={vi.fn()}
+      />,
+    );
+
+    const privacyLink = screen.getByRole('link', { name: /política de privacidad/i });
+    const termsLink = screen.getByRole('link', { name: /condiciones del servicio/i });
+
+    expect(privacyLink).toHaveAttribute('href', '/privacidad/');
+    expect(privacyLink).toHaveAttribute('target', '_blank');
+    expect(privacyLink).toHaveAttribute('rel', 'noopener noreferrer');
+
+    expect(termsLink).toHaveAttribute('href', '/condiciones/');
+    expect(termsLink).toHaveAttribute('target', '_blank');
+    expect(termsLink).toHaveAttribute('rel', 'noopener noreferrer');
+  });
 });
