@@ -54,6 +54,7 @@ import {
   type UpdateTransactionFormPayload,
 } from '../features/transactions/TransactionsPanel';
 import { ConnectivityBadge } from '../shared/connectivity/ConnectivityBadge';
+import { getLegalLinks } from '../shared/legal/legalLinks';
 import { isOpfsLockedError } from '../infrastructure/db/opfsInit';
 import {
   createBrowserAppServices,
@@ -852,8 +853,10 @@ export function App({
     await refreshAccountsAndLedger();
   }
 
+  const legalLinks = getLegalLinks();
+
   return (
-    <div className="min-h-dvh w-full overflow-x-clip bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100">
+    <div className="flex min-h-dvh w-full flex-col overflow-x-clip bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100">
       <header className="sticky top-0 z-30 border-b border-slate-200 bg-white/90 backdrop-blur dark:border-slate-800 dark:bg-slate-900/90">
         <div className="mx-auto flex max-w-4xl flex-wrap items-center justify-between gap-2 px-4 py-2 sm:gap-3 sm:px-6 sm:py-3">
           <div className="flex min-w-0 items-center gap-2.5 sm:gap-3">
@@ -967,7 +970,7 @@ export function App({
         )}
       </header>
 
-      <main className="mx-auto flex w-full max-w-4xl flex-col gap-6 px-4 pt-6 pb-24 sm:px-6 sm:py-8">
+      <main className="mx-auto flex w-full max-w-4xl flex-1 flex-col gap-6 px-4 pt-6 pb-8 sm:px-6 sm:py-8">
         {services && !services.isPersistent && (
           <div
             role="note"
@@ -1251,6 +1254,41 @@ export function App({
           </>
         )}
       </main>
+
+      <footer className="mx-auto w-full max-w-4xl border-t border-slate-200/80 px-4 pt-4 pb-24 text-xs text-slate-500 dark:border-slate-800 dark:text-slate-400 sm:px-6 sm:pb-6">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <span>HuchApp · Economía doméstica privada</span>
+          <nav
+            aria-label="Enlaces legales y de marca"
+            className="flex flex-wrap items-center gap-x-4 gap-y-1"
+          >
+            <a
+              href={legalLinks.privacyUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="underline-offset-2 transition hover:text-teal-700 hover:underline dark:hover:text-teal-300"
+            >
+              Política de privacidad
+            </a>
+            <a
+              href={legalLinks.termsUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="underline-offset-2 transition hover:text-teal-700 hover:underline dark:hover:text-teal-300"
+            >
+              Condiciones del servicio
+            </a>
+            <a
+              href={legalLinks.landingUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="underline-offset-2 transition hover:text-teal-700 hover:underline dark:hover:text-teal-300"
+            >
+              Web de HuchApp
+            </a>
+          </nav>
+        </div>
+      </footer>
     </div>
   );
 }

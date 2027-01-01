@@ -53,4 +53,32 @@ describe('JoinHouseholdDriveCard', () => {
 
     expect(onJoinHousehold).toHaveBeenCalledWith('1FolderHousehold', 'mi-clave-2027');
   });
+
+  it('muestra enlaces accesibles a Política de privacidad y Condiciones del servicio junto a la conexión con Drive', () => {
+    render(
+      <JoinHouseholdDriveCard
+        state={{
+          status: 'disconnected',
+          isOAuthConfigured: true,
+          folderId: null,
+          folderName: null,
+          autoSyncOnOnline: true,
+          lastSyncedAt: null,
+        }}
+        onStartConnect={vi.fn()}
+        onJoinHousehold={vi.fn()}
+      />,
+    );
+
+    const privacyLink = screen.getByRole('link', { name: /política de privacidad/i });
+    const termsLink = screen.getByRole('link', { name: /condiciones del servicio/i });
+
+    expect(privacyLink).toHaveAttribute('href', '/privacidad/');
+    expect(privacyLink).toHaveAttribute('target', '_blank');
+    expect(privacyLink).toHaveAttribute('rel', 'noopener noreferrer');
+
+    expect(termsLink).toHaveAttribute('href', '/condiciones/');
+    expect(termsLink).toHaveAttribute('target', '_blank');
+    expect(termsLink).toHaveAttribute('rel', 'noopener noreferrer');
+  });
 });

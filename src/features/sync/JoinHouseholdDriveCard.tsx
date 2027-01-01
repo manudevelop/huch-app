@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react';
+import { getLegalLinks } from '../../shared/legal/legalLinks';
 import type { DriveConnectionState } from './cloudSyncController';
 
 export interface JoinHouseholdDriveCardProps {
@@ -12,6 +13,7 @@ export function JoinHouseholdDriveCard({
   onStartConnect,
   onJoinHousehold,
 }: JoinHouseholdDriveCardProps) {
+  const legalLinks = getLegalLinks();
   const [folderInput, setFolderInput] = useState(state.folderId ?? '');
   const [masterPassphrase, setMasterPassphrase] = useState('');
   const [busy, setBusy] = useState(false);
@@ -95,6 +97,27 @@ export function JoinHouseholdDriveCard({
           >
             Conectar Google Drive
           </button>
+          <p className="text-xs text-slate-500 dark:text-slate-400">
+            Consulta cómo protegemos tus datos cifrados en nuestra{' '}
+            <a
+              href={legalLinks.privacyUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="font-medium text-teal-700 underline underline-offset-2 hover:text-teal-800 dark:text-teal-400 dark:hover:text-teal-300"
+            >
+              Política de privacidad
+            </a>{' '}
+            y las{' '}
+            <a
+              href={legalLinks.termsUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="font-medium text-teal-700 underline underline-offset-2 hover:text-teal-800 dark:text-teal-400 dark:hover:text-teal-300"
+            >
+              Condiciones del servicio
+            </a>
+            .
+          </p>
         </div>
       ) : (
         <form onSubmit={handleSubmit} className="mt-5 space-y-4" noValidate>

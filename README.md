@@ -65,6 +65,7 @@ npm run preview
 | 7a | `sync-engine-conflicts` | Completado | `StorageProvider`, deltas/snapshots cifrados E2E, tickets diferidos, detección/resolución de conflictos `UUIDv5` y UI de conflictos |
 | 7b | `google-drive-oauth` | Completado | Adaptador de Google Drive, OAuth en Cloudflare Pages Functions, onboarding de 2.º dispositivo y tarjeta de sincronización |
 | UI | `sticky-header-and-user-theme` | Completado | Cabecera superior siempre fija, modal de ajustes personales por usuario y modo claro/oscuro/sistema local |
+| Legal | `oauth-branding-and-legal-pages` | En curso | Páginas estáticas públicas de Privacidad y Condiciones, exclusiones SW y enlaces legales para Google OAuth |
 
 ## Flujo de trabajo (Git Flow + OpenSpec)
 
@@ -77,14 +78,24 @@ npm run preview
 
 HuchApp cifra todos los deltas, snapshots y tickets **en el navegador** con la clave maestra del hogar (`AES-256-GCM`) antes de subirlos a Google Drive. Las Cloudflare Pages Functions (`/api/auth/google/exchange` y `/api/auth/google/refresh`) son **100 % sin estado** y solo protegen `GOOGLE_CLIENT_SECRET` durante el intercambio y renovación OAuth 2.0 + PKCE.
 
-### 1. Crear credenciales OAuth en Google Cloud Console (hogar privado)
+### 1. Crear credenciales OAuth e información de marca en Google Cloud Console
 
 1. Crea un proyecto en [Google Cloud Console](https://console.cloud.google.com/) y activa la **Google Drive API**.
-2. En **Google Auth Platform → Audience / OAuth consent screen**, selecciona **External** en modo **Testing** y añade como *Test users* los correos de Google de los miembros de tu hogar (hasta 100 usuarios, sin necesidad de verificación pública de Google).
-3. En **Clients → Create OAuth client ID**, elige **Web application**:
-   - **Authorized JavaScript origins**: `https://<tu-sitio>.pages.dev` (y `http://localhost:8788` si pruebas con `wrangler pages dev`).
-   - **Authorized redirect URIs**: `https://<tu-sitio>.pages.dev/` (con barra final si tu app se sirve en la raíz).
-4. Anota el **Client ID** y el **Client Secret**.
+2. En **Google Auth Platform → Branding (Información de marca)**, rellena los datos públicos bajo el dominio autorizado `manudev.es`:
+   - **Nombre de la aplicación**: `HuchApp`
+   - **Correo de asistencia al usuario**: `manolo.developer@gmail.com`
+   - **Logotipo de la aplicación**: [`public/icons/icon-192.png`](./public/icons/icon-192.png) (o [`public/icons/icon-512.png`](./public/icons/icon-512.png))
+   - **Página principal de la aplicación**: `https://manudev.es/huchapp/` *(asegúrate de incluir en la landing enlaces visibles a la Política de privacidad y a las Condiciones del servicio)*
+   - **Vínculo a la política de privacidad**: `https://huchapp.manudev.es/privacidad`
+   - **Vínculo a las condiciones del servicio**: `https://huchapp.manudev.es/condiciones`
+   - **Dominios autorizados**: `manudev.es` (cubre tanto `manudev.es/huchapp/` como `huchapp.manudev.es`)
+3. En **Google Auth Platform → Audience**, elige **External**:
+   - Para uso privado familiar sin verificación pública puedes mantenerlo en **Testing** añadiendo los correos como *Test users* (hasta 100 usuarios, los *refresh tokens* caducan a los 7 días).
+   - Al publicar en **Production**, ten en cuenta que el alcance actual `https://www.googleapis.com/auth/drive` es un scope **restringido**: publicar la pantalla de marca funciona para evitar la caducidad de 7 días en pruebas, mientras que completar la verificación pública oficial de Google para un scope restringido suele requerir una evaluación de seguridad **CASA**.
+4. En **Clients → Create OAuth client ID**, elige **Web application**:
+   - **Authorized JavaScript origins**: `https://huchapp.manudev.es` (y `http://localhost:8788` si pruebas con `wrangler dev`).
+   - **Authorized redirect URIs**: `https://huchapp.manudev.es/` (con barra final).
+5. Anota el **Client ID** y el **Client Secret**.
 
 ### 2. Configurar variables de entorno en Cloudflare Pages
 

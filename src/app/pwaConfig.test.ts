@@ -49,6 +49,31 @@ describe('PWA y configuración de Cloudflare Pages', () => {
     expect(pagesOptions.workbox?.navigateFallback).toBe('/huch-app/index.html');
   });
 
+  it('excluye rutas de API y páginas legales estáticas de navigateFallbackDenylist en raíz y subruta', () => {
+    const rootDenylist = pwaOptions.workbox?.navigateFallbackDenylist ?? [];
+    expect(rootDenylist.length).toBeGreaterThanOrEqual(3);
+
+    const matchesAny = (patterns: RegExp[], path: string) =>
+      patterns.some((pattern) => pattern.test(path));
+
+    expect(matchesAny(rootDenylist, '/api/auth/google/exchange')).toBe(true);
+    expect(matchesAny(rootDenylist, '/privacidad')).toBe(true);
+    expect(matchesAny(rootDenylist, '/privacidad/')).toBe(true);
+    expect(matchesAny(rootDenylist, '/condiciones')).toBe(true);
+    expect(matchesAny(rootDenylist, '/condiciones/')).toBe(true);
+    expect(matchesAny(rootDenylist, '/')).toBe(false);
+    expect(matchesAny(rootDenylist, '/movimientos')).toBe(false);
+
+    const subOptions = createPwaOptions('/huch-app/');
+    const subDenylist = subOptions.workbox?.navigateFallbackDenylist ?? [];
+    expect(matchesAny(subDenylist, '/huch-app/api/auth/google/refresh')).toBe(true);
+    expect(matchesAny(subDenylist, '/huch-app/privacidad')).toBe(true);
+    expect(matchesAny(subDenylist, '/huch-app/privacidad/')).toBe(true);
+    expect(matchesAny(subDenylist, '/huch-app/condiciones')).toBe(true);
+    expect(matchesAny(subDenylist, '/huch-app/condiciones/')).toBe(true);
+    expect(matchesAny(subDenylist, '/huch-app/')).toBe(false);
+  });
+
   it('precachea activos estáticos incluyendo wasm para futuros slices offline', () => {
     const patterns = pwaOptions.workbox?.globPatterns ?? [];
     expect(patterns.some((pattern) => pattern.includes('js') && pattern.includes('html'))).toBe(true);
