@@ -3,6 +3,7 @@ import {
   ALLOWED_CHANGELOG_SECTIONS,
   bumpSemVer,
   consolidateUnreleased,
+  extractReleaseNotes,
   inferSemVerBump,
   validateChangelog,
 } from './changelogCore.ts';
@@ -266,5 +267,44 @@ Aquí puedes consultar las novedades de HuchApp.
         releaseDate: '2027-01-10',
       }),
     ).toThrow(/no hay cambios pendientes/i);
+  });
+
+  it('extrae únicamente el bloque de notas de la versión solicitada sin [Unreleased] ni otras versiones', () => {
+    const multiVersion = `# Historial de cambios
+
+## [Unreleased]
+
+### Novedades
+- Borrador aún no publicado.
+
+## [0.2.0] - 2027-01-15
+
+### Correcciones
+- Ajuste en totales de presupuestos.
+
+### Novedades
+- Nueva búsqueda rápida por categoría.
+
+## [0.1.0] - 2027-01-02
+
+### Novedades
+- Versión inicial de HuchApp.
+`;
+
+    const notes020 = extractReleaseNotes(multiVersion, '0.2.0');
+    expect(notes020).toBe(
+      '### Novedades\n- Nueva búsqueda rápida por categoría.\n\n### Correcciones\n- Ajuste en totales de presupuestos.\n',
+    );
+    expect(notes020).not.toContain('Unreleased');
+    expect(notes020).not.toContain('Versión inicial');
+
+    const notes010 = extractReleaseNotes(multiVersion, 'v0.1.0');
+    expect(notes010).toBe('### Novedades\n- Versión inicial de HuchApp.\n');
+  });
+
+  it('falla al extraer notas de una versión inexistente o de un changelog con errores', () => {
+    expect(() => extractReleaseNotes(VALID_BASE_CHANGELOG, '9.9.9')).toThrow(
+      /9\.9\.9/,
+    );
   });
 });

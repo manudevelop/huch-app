@@ -50,6 +50,9 @@ npm run preview
 # Validar formato y reglas editoriales de CHANGELOG.md (añade -- --release antes de main)
 npm run changelog:check
 
+# Mostrar el bloque de notas de la versión actual (o una versión concreta) desde CHANGELOG.md
+npm run changelog:notes
+
 # Consolidar [Unreleased] en la siguiente versión SemVer antes de abrir PR a main
 npm run release
 ```
@@ -84,6 +87,7 @@ npm run release
   - Cada cambio visible para los usuarios finales integrado en `develop` debe añadir una entrada breve en español cotidiano dentro de `## [Unreleased]` en [`CHANGELOG.md`](./CHANGELOG.md), usando únicamente las secciones `Cambios importantes`, `Novedades`, `Mejoras` o `Correcciones` (sin jerga interna ni enlaces a PRs, issues o commits).
   - Antes de abrir una Pull Request hacia `main`, ejecuta `npm run release` (infiere el salto SemVer según las secciones de `[Unreleased]`, o acepta `npm run release -- patch|minor|major`) para consolidar `[Unreleased]` en `[X.Y.Z] - YYYY-MM-DD` y actualizar `package.json` y `package-lock.json`.
   - CI bloquea cualquier Pull Request hacia `main` si quedan entradas en `[Unreleased]`, si `package.json` no coincide con la última versión de `CHANGELOG.md` o si el archivo contiene referencias internas de desarrollo.
+  - Al fusionarse en `main`, el workflow `.github/workflows/release.yml` crea automáticamente (de forma idempotente) el tag `vX.Y.Z` y la GitHub Release usando exclusivamente el bloque de notas de esa versión en `CHANGELOG.md`.
 
 ## Configuración de sincronización con Google Drive (Cloudflare Pages)
 
