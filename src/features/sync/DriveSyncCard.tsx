@@ -323,8 +323,9 @@ export function DriveSyncCard({
         <div className="mt-4 space-y-4">
           <div className="rounded-xl border border-slate-200 bg-slate-50 p-3.5 dark:border-slate-800 dark:bg-slate-800/60">
             <p className="text-xs font-medium text-slate-700 dark:text-slate-200">
-              Opción 1: Crea una nueva carpeta del hogar en tu Drive y compártela con
-              tus convivientes.
+              Opción 1: Crea una nueva carpeta del hogar en la cuenta de Google Drive del
+              hogar. HuchApp solo tendrá acceso a esa carpeta y a los archivos cifrados
+              que cree dentro de ella.
             </p>
             <button
               type="button"
@@ -393,8 +394,9 @@ export function DriveSyncCard({
             </p>
             {state.folderId && (
               <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                Comparte esta carpeta en Google Drive con tus convivientes y pásales el
-                ID o enlace junto con la clave maestra del hogar.
+                Para sincronizar otros dispositivos del hogar, conéctalos con esta misma
+                cuenta de Google y pásales este ID o enlace de carpeta junto con la clave
+                maestra del hogar.
               </p>
             )}
           </div>

@@ -306,16 +306,17 @@
         <h2>3. Uso de Google Drive y datos de usuario de Google</h2>
         <p>
           La conexión con <strong>Google Drive</strong> es totalmente opcional y se utiliza exclusivamente para permitir
-          que sincronices los archivos cifrados de tu hogar entre tus dispositivos y con los convivientes con los que
-          compartas explícitamente la carpeta del hogar.
+          que sincronices los archivos cifrados de tu hogar entre los distintos dispositivos vinculados a la cuenta de
+          Google del hogar.
         </p>
         <ul>
           <li>
-            <strong>Alcance y operación:</strong> tras tu autorización explícita mediante OAuth 2.0 con PKCE, HuchApp
-            crea o vincula únicamente la carpeta de Google Drive que tú indiques para leer, escribir y actualizar los
-            archivos cifrados del hogar (<code>manifest.json</code> y subcarpetas <code>changes/</code>,
-            <code>snapshots/</code> y <code>receipts/</code>). HuchApp no examina, indexa ni modifica otros archivos de
-            tu Google Drive.
+            <strong>Alcance mínimo (<code>drive.file</code>):</strong> tras tu autorización explícita mediante OAuth 2.0
+            con PKCE, HuchApp solicita únicamente el permiso no sensible
+            <code>https://www.googleapis.com/auth/drive.file</code>. Esto limita técnicamente el acceso de HuchApp solo
+            a la carpeta del hogar y a los archivos cifrados creados por la propia aplicación (<code>manifest.json</code>
+            y subcarpetas <code>changes/</code>, <code>snapshots/</code> y <code>receipts/</code>). HuchApp no puede
+            ver, examinar, indexar ni modificar ningún otro archivo de tu Google Drive.
           </li>
           <li>
             <strong>Intercambio OAuth sin estado:</strong> los endpoints

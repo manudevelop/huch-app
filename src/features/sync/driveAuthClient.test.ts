@@ -45,7 +45,10 @@ describe('driveAuthClient (OAuth 2.0 + PKCE S256)', () => {
     expect(parsed.searchParams.get('response_type')).toBe('code');
     expect(parsed.searchParams.get('code_challenge_method')).toBe('S256');
     expect(parsed.searchParams.get('code_challenge')).toBeTruthy();
-    expect(parsed.searchParams.get('scope')).toBe(GOOGLE_DRIVE_SCOPE);
+    expect(GOOGLE_DRIVE_SCOPE).toBe('https://www.googleapis.com/auth/drive.file');
+    expect(parsed.searchParams.get('scope')).toBe(
+      'https://www.googleapis.com/auth/drive.file',
+    );
     expect(parsed.searchParams.get('access_type')).toBe('offline');
     const state = parsed.searchParams.get('state')!;
     expect(state.length).toBeGreaterThanOrEqual(16);

@@ -6,7 +6,7 @@ import {
   type PendingOAuthStore,
 } from './driveSessionStore';
 
-export const GOOGLE_DRIVE_SCOPE = 'https://www.googleapis.com/auth/drive';
+export const GOOGLE_DRIVE_SCOPE = 'https://www.googleapis.com/auth/drive.file';
 export const PENDING_OAUTH_TTL_MS = 15 * 60 * 1000;
 const GOOGLE_AUTH_ENDPOINT = 'https://accounts.google.com/o/oauth2/v2/auth';
 const REFRESH_MARGIN_MS = 60_000;
