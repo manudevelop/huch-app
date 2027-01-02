@@ -17,7 +17,7 @@
 ## 4. Validación integral y entrega por Pull Request
 
 - [x] 4.1 Ejecutar localmente `npm run changelog:check`, `npm run changelog:check -- --release`, `npm run changelog:notes`, `npm run typecheck`, `npm test` y `npm run build` sin errores.
-- [ ] 4.2 Commitear todos los cambios en `feature/auto-release-tag-and-github-release`, abrir la Pull Request hacia `develop` vinculada al Issue (`Closes #53`) y verificar que todas las comprobaciones de CI finalizan en verde.
+- [x] 4.2 Commitear todos los cambios en `feature/auto-release-tag-and-github-release`, abrir la Pull Request hacia `develop` vinculada al Issue (`Closes #53`) y verificar que todas las comprobaciones de CI finalizan en verde.
 
 ## Workflow follow-up
 
