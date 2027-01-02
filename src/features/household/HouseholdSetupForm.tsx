@@ -62,9 +62,9 @@ export function HouseholdSetupForm({ onSubmit }: HouseholdSetupFormProps) {
   }
 
   return (
-    <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-      <h2 className="text-lg font-semibold text-slate-900">Configura tu hogar</h2>
-      <p className="mt-1 text-sm text-slate-600">
+    <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+      <h2 className="text-lg font-semibold text-slate-900 dark:text-slate-100">Configura tu hogar</h2>
+      <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">
         Define los datos del hogar, la clave maestra de cifrado y tu perfil inicial
         con PIN para empezar a operar offline.
       </p>
@@ -73,7 +73,7 @@ export function HouseholdSetupForm({ onSubmit }: HouseholdSetupFormProps) {
         {error && (
           <div
             role="alert"
-            className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800"
+            className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800 dark:border-rose-900 dark:bg-rose-950/50 dark:text-rose-200"
           >
             {error}
           </div>
@@ -83,7 +83,7 @@ export function HouseholdSetupForm({ onSubmit }: HouseholdSetupFormProps) {
           <div className="sm:col-span-2">
             <label
               htmlFor="setup-household-name"
-              className="block text-sm font-medium text-slate-700"
+              className="block text-sm font-medium text-slate-700 dark:text-slate-200"
             >
               Nombre del hogar
             </label>
@@ -93,14 +93,14 @@ export function HouseholdSetupForm({ onSubmit }: HouseholdSetupFormProps) {
               value={householdName}
               onChange={(e) => setHouseholdName(e.target.value)}
               placeholder="Ej. Casa Ruiz"
-              className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm focus:border-teal-600 focus:outline-none focus:ring-2 focus:ring-teal-600/20"
+              className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-teal-600 focus:outline-none focus:ring-2 focus:ring-teal-600/20 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:placeholder:text-slate-500 dark:focus:border-teal-400"
             />
           </div>
 
           <div>
             <label
               htmlFor="setup-currency"
-              className="block text-sm font-medium text-slate-700"
+              className="block text-sm font-medium text-slate-700 dark:text-slate-200"
             >
               Moneda
             </label>
@@ -108,7 +108,7 @@ export function HouseholdSetupForm({ onSubmit }: HouseholdSetupFormProps) {
               id="setup-currency"
               value={currency}
               onChange={(e) => setCurrency(e.target.value)}
-              className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm focus:border-teal-600 focus:outline-none focus:ring-2 focus:ring-teal-600/20"
+              className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-900 focus:border-teal-600 focus:outline-none focus:ring-2 focus:ring-teal-600/20 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:focus:border-teal-400"
             >
               {SUPPORTED_CURRENCIES.map((code) => (
                 <option key={code} value={code}>
@@ -123,7 +123,7 @@ export function HouseholdSetupForm({ onSubmit }: HouseholdSetupFormProps) {
           <div>
             <label
               htmlFor="setup-master-key"
-              className="block text-sm font-medium text-slate-700"
+              className="block text-sm font-medium text-slate-700 dark:text-slate-200"
             >
               Clave maestra del hogar
             </label>
@@ -134,14 +134,14 @@ export function HouseholdSetupForm({ onSubmit }: HouseholdSetupFormProps) {
               value={masterPassphrase}
               onChange={(e) => setMasterPassphrase(e.target.value)}
               placeholder="Mínimo 8 caracteres"
-              className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm focus:border-teal-600 focus:outline-none focus:ring-2 focus:ring-teal-600/20"
+              className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-teal-600 focus:outline-none focus:ring-2 focus:ring-teal-600/20 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:placeholder:text-slate-500 dark:focus:border-teal-400"
             />
           </div>
 
           <div>
             <label
               htmlFor="setup-master-key-confirm"
-              className="block text-sm font-medium text-slate-700"
+              className="block text-sm font-medium text-slate-700 dark:text-slate-200"
             >
               Confirmar clave maestra
             </label>
@@ -152,18 +152,18 @@ export function HouseholdSetupForm({ onSubmit }: HouseholdSetupFormProps) {
               value={masterPassphraseConfirm}
               onChange={(e) => setMasterPassphraseConfirm(e.target.value)}
               placeholder="Repite la clave maestra"
-              className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm focus:border-teal-600 focus:outline-none focus:ring-2 focus:ring-teal-600/20"
+              className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-teal-600 focus:outline-none focus:ring-2 focus:ring-teal-600/20 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:placeholder:text-slate-500 dark:focus:border-teal-400"
             />
           </div>
         </div>
 
-        <div className="border-t border-slate-100 pt-4">
-          <h3 className="text-sm font-semibold text-slate-800">Primer miembro</h3>
+        <div className="border-t border-slate-100 pt-4 dark:border-slate-800">
+          <h3 className="text-sm font-semibold text-slate-800 dark:text-slate-200">Primer miembro</h3>
           <div className="mt-3 grid gap-4 sm:grid-cols-2">
             <div>
               <label
                 htmlFor="setup-member-name"
-                className="block text-sm font-medium text-slate-700"
+                className="block text-sm font-medium text-slate-700 dark:text-slate-200"
               >
                 Tu nombre
               </label>
@@ -173,14 +173,14 @@ export function HouseholdSetupForm({ onSubmit }: HouseholdSetupFormProps) {
                 value={firstMemberName}
                 onChange={(e) => setFirstMemberName(e.target.value)}
                 placeholder="Ej. Ana"
-                className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm focus:border-teal-600 focus:outline-none focus:ring-2 focus:ring-teal-600/20"
+                className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-teal-600 focus:outline-none focus:ring-2 focus:ring-teal-600/20 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:placeholder:text-slate-500 dark:focus:border-teal-400"
               />
             </div>
 
             <div>
               <label
                 htmlFor="setup-member-pin"
-                className="block text-sm font-medium text-slate-700"
+                className="block text-sm font-medium text-slate-700 dark:text-slate-200"
               >
                 Tu PIN (4–6 dígitos)
               </label>
@@ -193,7 +193,7 @@ export function HouseholdSetupForm({ onSubmit }: HouseholdSetupFormProps) {
                 value={firstMemberPin}
                 onChange={(e) => setFirstMemberPin(e.target.value)}
                 placeholder="Ej. 1234"
-                className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm tracking-widest focus:border-teal-600 focus:outline-none focus:ring-2 focus:ring-teal-600/20"
+                className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm tracking-widest text-slate-900 placeholder:text-slate-400 focus:border-teal-600 focus:outline-none focus:ring-2 focus:ring-teal-600/20 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:placeholder:text-slate-500 dark:focus:border-teal-400"
               />
             </div>
           </div>
@@ -202,7 +202,7 @@ export function HouseholdSetupForm({ onSubmit }: HouseholdSetupFormProps) {
         <button
           type="submit"
           disabled={submitting}
-          className="w-full rounded-xl bg-teal-700 px-4 py-3 text-sm font-semibold text-white transition hover:bg-teal-800 disabled:opacity-60 sm:w-auto"
+          className="w-full rounded-xl bg-teal-700 px-4 py-3 text-sm font-semibold text-white transition hover:bg-teal-800 disabled:opacity-60 dark:bg-teal-600 dark:hover:bg-teal-500 sm:w-auto"
         >
           {submitting ? 'Creando hogar...' : 'Crear hogar'}
         </button>

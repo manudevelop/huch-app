@@ -1,6 +1,6 @@
 {
   "name": "huch-app",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "type": "module",
   "engines": {
@@ -12,7 +12,10 @@
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "changelog:check": "node scripts/check-changelog.ts",
+    "changelog:notes": "node scripts/extract-release-notes.ts",
+    "release": "node scripts/release-changelog.ts"
   },
   "dependencies": {
     "@sqlite.org/sqlite-wasm": "^3.55.0-build1",

@@ -485,28 +485,32 @@ export function ScheduledPanel({
       {error && (
         <div
           role="alert"
-          className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800"
+          className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800 dark:border-rose-900 dark:bg-rose-950/50 dark:text-rose-200"
         >
           {error}
         </div>
       )}
-      {feedback && <p className="text-sm font-medium text-emerald-700">{feedback}</p>}
+      {feedback && (
+        <p className="text-sm font-medium text-emerald-700 dark:text-emerald-400">
+          {feedback}
+        </p>
+      )}
 
       {activeAccounts.length === 0 && (
-        <div className="rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+        <div className="rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950/50 dark:text-amber-200">
           Crea primero al menos una cuenta activa en la pestaña{' '}
           <strong>Cuentas</strong> para planificar gastos o ingresos.
         </div>
       )}
 
       {/* ZONA DEDICADA DE PENDIENTES */}
-      <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+      <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h2 className="text-base font-semibold text-slate-900">
+            <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100">
               Pendientes por confirmar
             </h2>
-            <p className="text-xs text-slate-500">
+            <p className="text-xs text-slate-500 dark:text-slate-400">
               Ningún movimiento planificado se contabiliza automáticamente; confirma
               con importe y fecha reales u omite cada ocurrencia.
             </p>
@@ -514,7 +518,7 @@ export function ScheduledPanel({
           <div className="flex flex-wrap items-center gap-2">
             <label
               htmlFor="pending-horizon"
-              className="text-xs font-medium text-slate-600"
+              className="text-xs font-medium text-slate-600 dark:text-slate-300"
             >
               Horizonte
             </label>
@@ -522,7 +526,7 @@ export function ScheduledPanel({
               id="pending-horizon"
               value={String(horizonDays)}
               onChange={(e) => onHorizonDaysChange(Number(e.target.value))}
-              className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs"
+              className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
             >
               <option value="0">Solo vencidos y hoy</option>
               <option value="7">Próximos 7 días</option>
@@ -533,7 +537,7 @@ export function ScheduledPanel({
               type="button"
               disabled={activeAccounts.length === 0}
               onClick={openCreateModal}
-              className="rounded-xl bg-teal-700 px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-teal-800 disabled:cursor-not-allowed disabled:opacity-50 sm:text-sm"
+              className="rounded-xl bg-teal-700 px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-teal-800 disabled:cursor-not-allowed disabled:opacity-50 dark:bg-teal-600 dark:hover:bg-teal-500 sm:text-sm"
             >
               + Nueva planificación
             </button>
@@ -541,11 +545,11 @@ export function ScheduledPanel({
         </div>
 
         {pending.length === 0 ? (
-          <p className="mt-4 text-sm text-slate-500">
+          <p className="mt-4 text-sm text-slate-500 dark:text-slate-400">
             No tienes movimientos pendientes en este horizonte.
           </p>
         ) : (
-          <ul className="mt-4 divide-y divide-slate-100">
+          <ul className="mt-4 divide-y divide-slate-100 dark:divide-slate-800">
             {pending.map((occ) => {
               const isConfirming = confirmingKey === occ.occurrenceId;
               const dateRangeLabel = occ.expectedEndDate
@@ -566,21 +570,21 @@ export function ScheduledPanel({
                   <div className="flex flex-wrap items-start justify-between gap-3">
                     <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-center gap-2">
-                        <span className="font-medium text-slate-900">
+                        <span className="font-medium text-slate-900 dark:text-slate-100">
                           {occ.name}
                         </span>
                         {occ.isOverdue && (
-                          <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-semibold text-amber-800">
+                          <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-semibold text-amber-800 dark:bg-amber-950/70 dark:text-amber-200">
                             Vencido
                           </span>
                         )}
                         {categoryLabel && (
-                          <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs text-slate-700">
+                          <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs text-slate-700 dark:bg-slate-800 dark:text-slate-300">
                             {categoryLabel}
                           </span>
                         )}
                       </div>
-                      <p className="mt-0.5 text-xs text-slate-600">
+                      <p className="mt-0.5 text-xs text-slate-600 dark:text-slate-300">
                         {occ.accountName} · Fecha orientativa: {dateRangeLabel}
                       </p>
                     </div>
@@ -589,8 +593,8 @@ export function ScheduledPanel({
                       <span
                         className={
                           occ.type === 'expense'
-                            ? 'text-sm font-semibold text-rose-700'
-                            : 'text-sm font-semibold text-emerald-700'
+                            ? 'text-sm font-semibold tabular-nums text-rose-700 dark:text-rose-400'
+                            : 'text-sm font-semibold tabular-nums text-emerald-700 dark:text-emerald-400'
                         }
                       >
                         {amountText}
@@ -601,7 +605,7 @@ export function ScheduledPanel({
                           aria-label={`Confirmar ${occ.name}`}
                           disabled={busy}
                           onClick={() => openConfirm(occ)}
-                          className="rounded-md bg-teal-700 px-2.5 py-1 text-xs font-semibold text-white hover:bg-teal-800 disabled:opacity-60"
+                          className="rounded-md bg-teal-700 px-2.5 py-1 text-xs font-semibold text-white hover:bg-teal-800 disabled:opacity-60 dark:bg-teal-600 dark:hover:bg-teal-500"
                         >
                           Confirmar
                         </button>
@@ -610,7 +614,7 @@ export function ScheduledPanel({
                           aria-label={`Omitir ${occ.name}`}
                           disabled={busy}
                           onClick={() => requestSkip(occ)}
-                          className="rounded-md border border-slate-300 px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-60"
+                          className="rounded-md border border-slate-300 px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-60 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
                         >
                           Omitir
                         </button>
@@ -621,13 +625,13 @@ export function ScheduledPanel({
                   {isConfirming && (
                     <form
                       onSubmit={(e) => handleConfirmSubmit(e, occ)}
-                      className="mt-3 grid gap-2 rounded-xl border border-teal-200 bg-teal-50/40 p-3 sm:grid-cols-3"
+                      className="mt-3 grid gap-2 rounded-xl border border-teal-200 bg-teal-50/40 p-3 dark:border-teal-900 dark:bg-teal-950/30 sm:grid-cols-3"
                       noValidate
                     >
                       <div>
                         <label
                           htmlFor={`confirm-amount-${occ.occurrenceId}`}
-                          className="block text-xs font-medium text-slate-700"
+                          className="block text-xs font-medium text-slate-700 dark:text-slate-300"
                         >
                           Importe real ({currency})
                         </label>
@@ -637,14 +641,14 @@ export function ScheduledPanel({
                           inputMode="decimal"
                           value={confirmAmount}
                           onChange={(e) => setConfirmAmount(e.target.value)}
-                          className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-sm"
+                          className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
                         />
                       </div>
 
                       <div>
                         <label
                           htmlFor={`confirm-date-${occ.occurrenceId}`}
-                          className="block text-xs font-medium text-slate-700"
+                          className="block text-xs font-medium text-slate-700 dark:text-slate-300"
                         >
                           Fecha real
                         </label>
@@ -653,14 +657,14 @@ export function ScheduledPanel({
                           type="date"
                           value={confirmDate}
                           onChange={(e) => setConfirmDate(e.target.value)}
-                          className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-sm"
+                          className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
                         />
                       </div>
 
                       <div>
                         <label
                           htmlFor={`confirm-desc-${occ.occurrenceId}`}
-                          className="block text-xs font-medium text-slate-700"
+                          className="block text-xs font-medium text-slate-700 dark:text-slate-300"
                         >
                           Descripción
                         </label>
@@ -669,15 +673,15 @@ export function ScheduledPanel({
                           type="text"
                           value={confirmDescription}
                           onChange={(e) => setConfirmDescription(e.target.value)}
-                          className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-sm"
+                          className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
                         />
                       </div>
 
                       <div className="flex flex-wrap items-center gap-2 sm:col-span-3">
-                        <span className="text-xs font-medium text-slate-700">
+                        <span className="text-xs font-medium text-slate-700 dark:text-slate-300">
                           Ticket (opcional):
                         </span>
-                        <label className="cursor-pointer rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50">
+                        <label className="cursor-pointer rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700">
                           Tomar foto
                           <input
                             type="file"
@@ -688,7 +692,7 @@ export function ScheduledPanel({
                             className="sr-only"
                           />
                         </label>
-                        <label className="cursor-pointer rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50">
+                        <label className="cursor-pointer rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700">
                           Elegir imagen
                           <input
                             type="file"
@@ -699,7 +703,7 @@ export function ScheduledPanel({
                           />
                         </label>
                         {confirmReceiptFile && (
-                          <span className="rounded-full bg-teal-100 px-2 py-0.5 text-xs text-teal-900">
+                          <span className="rounded-full bg-teal-100 px-2 py-0.5 text-xs text-teal-900 dark:bg-teal-950/70 dark:text-teal-200">
                             {confirmReceiptFile.name}
                           </span>
                         )}
@@ -709,14 +713,14 @@ export function ScheduledPanel({
                         <button
                           type="submit"
                           disabled={busy}
-                          className="rounded-lg bg-teal-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-teal-800 disabled:opacity-60"
+                          className="rounded-lg bg-teal-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-teal-800 disabled:opacity-60 dark:bg-teal-600 dark:hover:bg-teal-500"
                         >
                           Guardar confirmación
                         </button>
                         <button
                           type="button"
                           onClick={() => setConfirmingKey(null)}
-                          className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-white"
+                          className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-white dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
                         >
                           Cancelar
                         </button>
@@ -741,7 +745,7 @@ export function ScheduledPanel({
         {createError && (
           <div
             role="alert"
-            className="mb-4 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-800"
+            className="mb-4 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-800 dark:border-rose-900 dark:bg-rose-950/50 dark:text-rose-200"
           >
             {createError}
           </div>
@@ -755,7 +759,7 @@ export function ScheduledPanel({
           <div>
             <label
               htmlFor="sched-name"
-              className="block text-xs font-medium text-slate-700"
+              className="block text-xs font-medium text-slate-700 dark:text-slate-300"
             >
               Nombre de la planificación
             </label>
@@ -765,14 +769,14 @@ export function ScheduledPanel({
               value={name}
               onChange={(e) => setName(e.target.value)}
               placeholder="Ej. Alquiler, Electricidad..."
-              className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+              className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:placeholder:text-slate-500"
             />
           </div>
 
           <div>
             <label
               htmlFor="sched-type"
-              className="block text-xs font-medium text-slate-700"
+              className="block text-xs font-medium text-slate-700 dark:text-slate-300"
             >
               Tipo de planificación
             </label>
@@ -783,7 +787,7 @@ export function ScheduledPanel({
                 setType(e.target.value as ScheduledTransactionType);
                 setCategoryId('');
               }}
-              className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm"
+              className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
             >
               <option value="expense">Gasto</option>
               <option value="income">Ingreso</option>
@@ -793,7 +797,7 @@ export function ScheduledPanel({
           <div>
             <label
               htmlFor="sched-amount"
-              className="block text-xs font-medium text-slate-700"
+              className="block text-xs font-medium text-slate-700 dark:text-slate-300"
             >
               Importe orientativo ({currency})
             </label>
@@ -804,14 +808,14 @@ export function ScheduledPanel({
               value={amountInput}
               onChange={(e) => setAmountInput(e.target.value)}
               placeholder="0,00"
-              className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+              className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:placeholder:text-slate-500"
             />
           </div>
 
           <div>
             <label
               htmlFor="sched-account"
-              className="block text-xs font-medium text-slate-700"
+              className="block text-xs font-medium text-slate-700 dark:text-slate-300"
             >
               Cuenta de la planificación
             </label>
@@ -819,7 +823,7 @@ export function ScheduledPanel({
               id="sched-account"
               value={effectiveAccountId}
               onChange={(e) => setAccountId(e.target.value)}
-              className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm"
+              className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
             >
               {activeAccounts.map((acc) => (
                 <option key={acc.id} value={acc.id}>
@@ -832,7 +836,7 @@ export function ScheduledPanel({
           <div>
             <label
               htmlFor="sched-category"
-              className="block text-xs font-medium text-slate-700"
+              className="block text-xs font-medium text-slate-700 dark:text-slate-300"
             >
               Categoría de la planificación
             </label>
@@ -840,7 +844,7 @@ export function ScheduledPanel({
               id="sched-category"
               value={categoryId}
               onChange={(e) => setCategoryId(e.target.value)}
-              className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm"
+              className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
             >
               <option value="">Sin categoría</option>
               {renderCategoryOptions(type)}
@@ -850,7 +854,7 @@ export function ScheduledPanel({
           <div>
             <label
               htmlFor="sched-recurrence"
-              className="block text-xs font-medium text-slate-700"
+              className="block text-xs font-medium text-slate-700 dark:text-slate-300"
             >
               Periodicidad
             </label>
@@ -860,7 +864,7 @@ export function ScheduledPanel({
               onChange={(e) =>
                 setRecurrence(e.target.value as ScheduleRecurrence)
               }
-              className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm"
+              className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
             >
               <option value="once">Puntual</option>
               <option value="weekly">Semanal</option>
@@ -876,7 +880,7 @@ export function ScheduledPanel({
               <div>
                 <label
                   htmlFor="sched-custom-value"
-                  className="block text-xs font-medium text-slate-700"
+                  className="block text-xs font-medium text-slate-700 dark:text-slate-300"
                 >
                   Cada cuántos
                 </label>
@@ -886,13 +890,13 @@ export function ScheduledPanel({
                   min="1"
                   value={customIntervalValue}
                   onChange={(e) => setCustomIntervalValue(e.target.value)}
-                  className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+                  className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
                 />
               </div>
               <div>
                 <label
                   htmlFor="sched-custom-unit"
-                  className="block text-xs font-medium text-slate-700"
+                  className="block text-xs font-medium text-slate-700 dark:text-slate-300"
                 >
                   Unidad personalizada
                 </label>
@@ -902,7 +906,7 @@ export function ScheduledPanel({
                   onChange={(e) =>
                     setCustomIntervalUnit(e.target.value as CustomIntervalUnit)
                   }
-                  className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm"
+                  className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
                 >
                   <option value="days">Días</option>
                   <option value="weeks">Semanas</option>
@@ -915,7 +919,7 @@ export function ScheduledPanel({
           <div>
             <label
               htmlFor="sched-start"
-              className="block text-xs font-medium text-slate-700"
+              className="block text-xs font-medium text-slate-700 dark:text-slate-300"
             >
               Fecha de inicio
             </label>
@@ -924,14 +928,14 @@ export function ScheduledPanel({
               type="date"
               value={startDate}
               onChange={(e) => setStartDate(e.target.value)}
-              className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+              className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
             />
           </div>
 
           <div>
             <label
               htmlFor="sched-end"
-              className="block text-xs font-medium text-slate-700"
+              className="block text-xs font-medium text-slate-700 dark:text-slate-300"
             >
               Fecha de fin (opcional)
             </label>
@@ -940,14 +944,14 @@ export function ScheduledPanel({
               type="date"
               value={endDate}
               onChange={(e) => setEndDate(e.target.value)}
-              className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+              className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
             />
           </div>
 
           <div>
             <label
               htmlFor="sched-window"
-              className="block text-xs font-medium text-slate-700"
+              className="block text-xs font-medium text-slate-700 dark:text-slate-300"
             >
               Ventana orientativa (días)
             </label>
@@ -957,14 +961,14 @@ export function ScheduledPanel({
               min="0"
               value={dateWindowDays}
               onChange={(e) => setDateWindowDays(e.target.value)}
-              className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+              className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
             />
           </div>
 
           <div>
             <label
               htmlFor="sched-business-day"
-              className="block text-xs font-medium text-slate-700"
+              className="block text-xs font-medium text-slate-700 dark:text-slate-300"
             >
               Días hábiles (excluye fines de semana)
             </label>
@@ -974,7 +978,7 @@ export function ScheduledPanel({
               onChange={(e) =>
                 setBusinessDayRule(e.target.value as BusinessDayRule)
               }
-              className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm"
+              className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
             >
               <option value="none">Sin ajuste</option>
               <option value="next">Mover al lunes siguiente</option>
@@ -985,7 +989,7 @@ export function ScheduledPanel({
           <div className="sm:col-span-2">
             <label
               htmlFor="sched-desc"
-              className="block text-xs font-medium text-slate-700"
+              className="block text-xs font-medium text-slate-700 dark:text-slate-300"
             >
               Nota orientativa (opcional)
             </label>
@@ -995,23 +999,23 @@ export function ScheduledPanel({
               value={description}
               onChange={(e) => setDescription(e.target.value)}
               placeholder="Ej. Se cobra entre el día 1 y el 5"
-              className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+              className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:placeholder:text-slate-500"
             />
           </div>
 
-          <div className="flex flex-wrap justify-end gap-2 border-t border-slate-100 pt-3 sm:col-span-2">
+          <div className="flex flex-wrap justify-end gap-2 border-t border-slate-100 pt-3 dark:border-slate-800 sm:col-span-2">
             <button
               type="button"
               disabled={busy}
               onClick={closeCreateModal}
-              className="rounded-xl border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-60"
+              className="rounded-xl border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-60 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
             >
               Cancelar
             </button>
             <button
               type="submit"
               disabled={busy}
-              className="rounded-xl bg-teal-700 px-4 py-2 text-sm font-semibold text-white transition hover:bg-teal-800 disabled:opacity-60"
+              className="rounded-xl bg-teal-700 px-4 py-2 text-sm font-semibold text-white transition hover:bg-teal-800 disabled:opacity-60 dark:bg-teal-600 dark:hover:bg-teal-500"
             >
               Crear planificación
             </button>
@@ -1027,22 +1031,22 @@ export function ScheduledPanel({
       )}
 
       {/* LISTADO DE REGLAS PLANIFICADAS */}
-      <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+      <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
         <div className="flex items-center justify-between">
-          <h3 className="text-base font-semibold text-slate-900">
+          <h3 className="text-base font-semibold text-slate-900 dark:text-slate-100">
             Reglas planificadas
           </h3>
-          <span className="text-xs text-slate-500">
+          <span className="text-xs text-slate-500 dark:text-slate-400">
             {rules.length} {rules.length === 1 ? 'regla' : 'reglas'}
           </span>
         </div>
 
         {rules.length === 0 ? (
-          <p className="mt-4 text-sm text-slate-500">
+          <p className="mt-4 text-sm text-slate-500 dark:text-slate-400">
             Aún no hay gastos ni ingresos planificados.
           </p>
         ) : (
-          <ul className="mt-4 divide-y divide-slate-100">
+          <ul className="mt-4 divide-y divide-slate-100 dark:divide-slate-800">
             {rules.map((rule) => {
               const isEditing = editingRuleId === rule.id;
               const recLabel =
@@ -1057,19 +1061,19 @@ export function ScheduledPanel({
                   <div className="flex flex-wrap items-start justify-between gap-3">
                     <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-center gap-2">
-                        <span className="font-medium text-slate-900">
+                        <span className="font-medium text-slate-900 dark:text-slate-100">
                           {rule.name}
                         </span>
-                        <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs text-slate-700">
+                        <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs text-slate-700 dark:bg-slate-800 dark:text-slate-300">
                           {recLabel}
                         </span>
                         {!rule.isActive && (
-                          <span className="rounded-full bg-slate-200 px-2 py-0.5 text-[11px] font-medium text-slate-600">
+                          <span className="rounded-full bg-slate-200 px-2 py-0.5 text-[11px] font-medium text-slate-600 dark:bg-slate-700 dark:text-slate-300">
                             Pausada
                           </span>
                         )}
                       </div>
-                      <p className="mt-0.5 text-xs text-slate-600">
+                      <p className="mt-0.5 text-xs text-slate-600 dark:text-slate-300">
                         {rule.accountName} · Desde {rule.startDate}
                         {rule.endDate ? ` hasta ${rule.endDate}` : ''}
                         {rule.dateWindowDays > 0
@@ -1085,8 +1089,8 @@ export function ScheduledPanel({
                       <span
                         className={
                           rule.type === 'expense'
-                            ? 'text-sm font-semibold text-rose-700'
-                            : 'text-sm font-semibold text-emerald-700'
+                            ? 'text-sm font-semibold tabular-nums text-rose-700 dark:text-rose-400'
+                            : 'text-sm font-semibold tabular-nums text-emerald-700 dark:text-emerald-400'
                         }
                       >
                         {rule.type === 'expense' ? '-' : '+'}
@@ -1097,7 +1101,7 @@ export function ScheduledPanel({
                           type="button"
                           aria-label={`Editar planificación ${rule.name}`}
                           onClick={() => startEditRule(rule)}
-                          className="rounded-md border border-slate-200 px-2 py-0.5 text-xs text-slate-700 hover:bg-slate-50"
+                          className="rounded-md border border-slate-200 px-2 py-0.5 text-xs text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
                         >
                           Editar
                         </button>
@@ -1110,7 +1114,7 @@ export function ScheduledPanel({
                           }
                           disabled={busy}
                           onClick={() => handleToggleActive(rule)}
-                          className="rounded-md border border-slate-200 px-2 py-0.5 text-xs text-slate-700 hover:bg-slate-50"
+                          className="rounded-md border border-slate-200 px-2 py-0.5 text-xs text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
                         >
                           {rule.isActive ? 'Pausar' : 'Reactivar'}
                         </button>
@@ -1119,7 +1123,7 @@ export function ScheduledPanel({
                           aria-label={`Eliminar planificación ${rule.name}`}
                           disabled={busy}
                           onClick={() => requestDeleteRule(rule)}
-                          className="rounded-md border border-rose-200 px-2 py-0.5 text-xs text-rose-700 hover:bg-rose-50"
+                          className="rounded-md border border-rose-200 px-2 py-0.5 text-xs text-rose-700 hover:bg-rose-50 dark:border-rose-900 dark:text-rose-300 dark:hover:bg-rose-950/50"
                         >
                           Eliminar
                         </button>
@@ -1130,13 +1134,13 @@ export function ScheduledPanel({
                   {isEditing && (
                     <form
                       onSubmit={(e) => handleUpdateRuleSubmit(e, rule)}
-                      className="mt-3 grid gap-2 rounded-xl border border-teal-200 bg-teal-50/40 p-3 sm:grid-cols-3"
+                      className="mt-3 grid gap-2 rounded-xl border border-teal-200 bg-teal-50/40 p-3 dark:border-teal-900 dark:bg-teal-950/30 sm:grid-cols-3"
                       noValidate
                     >
                       <div>
                         <label
                           htmlFor={`edit-rule-name-${rule.id}`}
-                          className="block text-xs font-medium text-slate-700"
+                          className="block text-xs font-medium text-slate-700 dark:text-slate-300"
                         >
                           Nombre
                         </label>
@@ -1145,14 +1149,14 @@ export function ScheduledPanel({
                           type="text"
                           value={editName}
                           onChange={(e) => setEditName(e.target.value)}
-                          className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-sm"
+                          className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
                         />
                       </div>
 
                       <div>
                         <label
                           htmlFor={`edit-rule-amount-${rule.id}`}
-                          className="block text-xs font-medium text-slate-700"
+                          className="block text-xs font-medium text-slate-700 dark:text-slate-300"
                         >
                           Importe ({currency})
                         </label>
@@ -1162,14 +1166,14 @@ export function ScheduledPanel({
                           inputMode="decimal"
                           value={editAmount}
                           onChange={(e) => setEditAmount(e.target.value)}
-                          className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-sm"
+                          className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
                         />
                       </div>
 
                       <div>
                         <label
                           htmlFor={`edit-rule-account-${rule.id}`}
-                          className="block text-xs font-medium text-slate-700"
+                          className="block text-xs font-medium text-slate-700 dark:text-slate-300"
                         >
                           Cuenta
                         </label>
@@ -1177,7 +1181,7 @@ export function ScheduledPanel({
                           id={`edit-rule-account-${rule.id}`}
                           value={editAccountId}
                           onChange={(e) => setEditAccountId(e.target.value)}
-                          className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-sm"
+                          className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
                         >
                           {activeAccounts.map((acc) => (
                             <option key={acc.id} value={acc.id}>
@@ -1190,7 +1194,7 @@ export function ScheduledPanel({
                       <div>
                         <label
                           htmlFor={`edit-rule-cat-${rule.id}`}
-                          className="block text-xs font-medium text-slate-700"
+                          className="block text-xs font-medium text-slate-700 dark:text-slate-300"
                         >
                           Categoría
                         </label>
@@ -1198,7 +1202,7 @@ export function ScheduledPanel({
                           id={`edit-rule-cat-${rule.id}`}
                           value={editCategoryId}
                           onChange={(e) => setEditCategoryId(e.target.value)}
-                          className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-sm"
+                          className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
                         >
                           <option value="">Sin categoría</option>
                           {renderCategoryOptions(rule.type)}
@@ -1208,7 +1212,7 @@ export function ScheduledPanel({
                       <div>
                         <label
                           htmlFor={`edit-rule-rec-${rule.id}`}
-                          className="block text-xs font-medium text-slate-700"
+                          className="block text-xs font-medium text-slate-700 dark:text-slate-300"
                         >
                           Periodicidad
                         </label>
@@ -1218,7 +1222,7 @@ export function ScheduledPanel({
                           onChange={(e) =>
                             setEditRecurrence(e.target.value as ScheduleRecurrence)
                           }
-                          className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-sm"
+                          className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
                         >
                           <option value="once">Puntual</option>
                           <option value="weekly">Semanal</option>
@@ -1234,7 +1238,7 @@ export function ScheduledPanel({
                           <div>
                             <label
                               htmlFor={`edit-rule-cv-${rule.id}`}
-                              className="block text-xs font-medium text-slate-700"
+                              className="block text-xs font-medium text-slate-700 dark:text-slate-300"
                             >
                               Intervalo
                             </label>
@@ -1244,13 +1248,13 @@ export function ScheduledPanel({
                               min="1"
                               value={editCustomValue}
                               onChange={(e) => setEditCustomValue(e.target.value)}
-                              className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-sm"
+                              className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
                             />
                           </div>
                           <div>
                             <label
                               htmlFor={`edit-rule-cu-${rule.id}`}
-                              className="block text-xs font-medium text-slate-700"
+                              className="block text-xs font-medium text-slate-700 dark:text-slate-300"
                             >
                               Unidad
                             </label>
@@ -1260,7 +1264,7 @@ export function ScheduledPanel({
                               onChange={(e) =>
                                 setEditCustomUnit(e.target.value as CustomIntervalUnit)
                               }
-                              className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-sm"
+                              className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
                             >
                               <option value="days">Días</option>
                               <option value="weeks">Semanas</option>
@@ -1273,7 +1277,7 @@ export function ScheduledPanel({
                       <div>
                         <label
                           htmlFor={`edit-rule-start-${rule.id}`}
-                          className="block text-xs font-medium text-slate-700"
+                          className="block text-xs font-medium text-slate-700 dark:text-slate-300"
                         >
                           Inicio
                         </label>
@@ -1282,14 +1286,14 @@ export function ScheduledPanel({
                           type="date"
                           value={editStartDate}
                           onChange={(e) => setEditStartDate(e.target.value)}
-                          className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-sm"
+                          className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
                         />
                       </div>
 
                       <div>
                         <label
                           htmlFor={`edit-rule-end-${rule.id}`}
-                          className="block text-xs font-medium text-slate-700"
+                          className="block text-xs font-medium text-slate-700 dark:text-slate-300"
                         >
                           Fin
                         </label>
@@ -1298,14 +1302,14 @@ export function ScheduledPanel({
                           type="date"
                           value={editEndDate}
                           onChange={(e) => setEditEndDate(e.target.value)}
-                          className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-sm"
+                          className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
                         />
                       </div>
 
                       <div>
                         <label
                           htmlFor={`edit-rule-win-${rule.id}`}
-                          className="block text-xs font-medium text-slate-700"
+                          className="block text-xs font-medium text-slate-700 dark:text-slate-300"
                         >
                           Ventana (días)
                         </label>
@@ -1315,14 +1319,14 @@ export function ScheduledPanel({
                           min="0"
                           value={editWindowDays}
                           onChange={(e) => setEditWindowDays(e.target.value)}
-                          className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-sm"
+                          className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
                         />
                       </div>
 
                       <div>
                         <label
                           htmlFor={`edit-rule-bd-${rule.id}`}
-                          className="block text-xs font-medium text-slate-700"
+                          className="block text-xs font-medium text-slate-700 dark:text-slate-300"
                         >
                           Días hábiles
                         </label>
@@ -1332,7 +1336,7 @@ export function ScheduledPanel({
                           onChange={(e) =>
                             setEditBusinessRule(e.target.value as BusinessDayRule)
                           }
-                          className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-sm"
+                          className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
                         >
                           <option value="none">Sin ajuste</option>
                           <option value="next">Lunes siguiente</option>
@@ -1343,7 +1347,7 @@ export function ScheduledPanel({
                       <div className="sm:col-span-2">
                         <label
                           htmlFor={`edit-rule-desc-${rule.id}`}
-                          className="block text-xs font-medium text-slate-700"
+                          className="block text-xs font-medium text-slate-700 dark:text-slate-300"
                         >
                           Nota
                         </label>
@@ -1352,7 +1356,7 @@ export function ScheduledPanel({
                           type="text"
                           value={editDescription}
                           onChange={(e) => setEditDescription(e.target.value)}
-                          className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-sm"
+                          className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
                         />
                       </div>
 
@@ -1360,14 +1364,14 @@ export function ScheduledPanel({
                         <button
                           type="submit"
                           disabled={busy}
-                          className="rounded-lg bg-teal-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-teal-800"
+                          className="rounded-lg bg-teal-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-teal-800 dark:bg-teal-600 dark:hover:bg-teal-500"
                         >
                           Guardar cambios
                         </button>
                         <button
                           type="button"
                           onClick={() => setEditingRuleId(null)}
-                          className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-white"
+                          className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-white dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
                         >
                           Cancelar
                         </button>

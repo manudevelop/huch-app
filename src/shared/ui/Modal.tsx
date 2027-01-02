@@ -56,13 +56,13 @@ export function Modal({
       aria-modal="true"
       aria-labelledby={titleId}
       onClick={handleBackdropClick}
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4 backdrop-blur-xs"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4 backdrop-blur-xs dark:bg-slate-950/75"
     >
       <div
-        className={`flex max-h-[90dvh] w-full ${maxWidthClass} flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xl`}
+        className={`flex max-h-[90dvh] w-full ${maxWidthClass} flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xl dark:border-slate-800 dark:bg-slate-900`}
       >
-        <div className="flex items-center justify-between gap-3 border-b border-slate-200 px-5 py-3.5">
-          <h2 id={titleId} className="truncate text-base font-semibold text-slate-900">
+        <div className="flex items-center justify-between gap-3 border-b border-slate-200 px-5 py-3.5 dark:border-slate-800">
+          <h2 id={titleId} className="truncate text-base font-semibold text-slate-900 dark:text-slate-100">
             {title}
           </h2>
           <button
@@ -70,7 +70,7 @@ export function Modal({
             disabled={disableClose}
             onClick={onClose}
             aria-label="Cerrar"
-            className="rounded-lg border border-slate-300 px-3 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-50"
+            className="rounded-lg border border-slate-300 px-3 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
           >
             Cerrar
           </button>

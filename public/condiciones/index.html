@@ -1,0 +1,358 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#0f766e" />
+    <meta
+      name="description"
+      content="Condiciones del servicio de HuchApp: uso doméstico, responsabilidad sobre la clave maestra, sincronización con Google Drive y provisión del servicio."
+    />
+    <link rel="icon" type="image/svg+xml" href="../favicon.svg" />
+    <link rel="apple-touch-icon" href="../icons/icon-192.png" />
+    <title>Condiciones del servicio — HuchApp</title>
+    <style>
+      :root {
+        color-scheme: light dark;
+        --brand-primary: #0f766e;
+        --brand-primary-dark: #115e59;
+        --brand-accent: #14b8a6;
+        --brand-soft: #f0fdfa;
+        --brand-soft-border: #99f6e4;
+        --canvas: #f8fafc;
+        --card: #ffffff;
+        --border: #e2e8f0;
+        --ink: #0f172a;
+        --ink-secondary: #334155;
+        --ink-muted: #64748b;
+      }
+
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --brand-primary: #14b8a6;
+          --brand-primary-dark: #5eead4;
+          --brand-soft: #042f2e;
+          --brand-soft-border: #115e59;
+          --canvas: #020617;
+          --card: #0f172a;
+          --border: #1e293b;
+          --ink: #f8fafc;
+          --ink-secondary: #cbd5e1;
+          --ink-muted: #94a3b8;
+        }
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      body {
+        margin: 0;
+        font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+        line-height: 1.65;
+        background: var(--canvas);
+        color: var(--ink);
+        -webkit-font-smoothing: antialiased;
+      }
+
+      header {
+        border-bottom: 1px solid var(--border);
+        background: var(--card);
+      }
+
+      .header-inner {
+        max-width: 52rem;
+        margin: 0 auto;
+        padding: 1rem 1.25rem;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.75rem;
+      }
+
+      .brand {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.75rem;
+        text-decoration: none;
+        color: inherit;
+      }
+
+      .brand img {
+        width: 40px;
+        height: 40px;
+        border-radius: 0.75rem;
+        display: block;
+      }
+
+      .brand-title {
+        font-size: 1.125rem;
+        font-weight: 700;
+        color: var(--brand-primary-dark);
+        margin: 0;
+        line-height: 1.2;
+      }
+
+      .brand-sub {
+        font-size: 0.75rem;
+        color: var(--ink-muted);
+        margin: 0;
+      }
+
+      .top-nav {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.5rem;
+      }
+
+      .nav-link {
+        display: inline-flex;
+        align-items: center;
+        padding: 0.45rem 0.85rem;
+        border-radius: 0.65rem;
+        border: 1px solid var(--border);
+        font-size: 0.8125rem;
+        font-weight: 600;
+        color: var(--ink-secondary);
+        text-decoration: none;
+      }
+
+      .nav-link:hover {
+        border-color: var(--brand-accent);
+        color: var(--brand-primary-dark);
+      }
+
+      .nav-link-primary {
+        background: #0f766e;
+        border-color: #0f766e;
+        color: #ffffff;
+      }
+
+      .nav-link-primary:hover {
+        background: #115e59;
+        color: #ffffff;
+      }
+
+      main {
+        max-width: 52rem;
+        margin: 0 auto;
+        padding: 2rem 1.25rem 3rem;
+      }
+
+      article {
+        background: var(--card);
+        border: 1px solid var(--border);
+        border-radius: 1rem;
+        padding: 1.75rem;
+      }
+
+      @media (min-width: 640px) {
+        article {
+          padding: 2.5rem;
+        }
+      }
+
+      h1 {
+        margin: 0 0 0.5rem;
+        font-size: 1.75rem;
+        line-height: 1.25;
+        color: var(--ink);
+      }
+
+      .meta {
+        margin: 0 0 1.5rem;
+        font-size: 0.875rem;
+        color: var(--ink-muted);
+      }
+
+      .highlight {
+        margin: 1.5rem 0;
+        padding: 1rem 1.25rem;
+        border-radius: 0.75rem;
+        background: var(--brand-soft);
+        border: 1px solid var(--brand-soft-border);
+        font-size: 0.9375rem;
+        color: var(--ink);
+      }
+
+      h2 {
+        margin: 2rem 0 0.65rem;
+        font-size: 1.15rem;
+        color: var(--brand-primary-dark);
+      }
+
+      p,
+      li {
+        color: var(--ink-secondary);
+        font-size: 0.96875rem;
+      }
+
+      ul {
+        padding-left: 1.25rem;
+        margin: 0.5rem 0 1rem;
+      }
+
+      li {
+        margin-bottom: 0.45rem;
+      }
+
+      a {
+        color: var(--brand-primary);
+        text-underline-offset: 2px;
+      }
+
+      code {
+        font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+        font-size: 0.875em;
+        padding: 0.1rem 0.35rem;
+        border-radius: 0.35rem;
+        background: var(--canvas);
+        border: 1px solid var(--border);
+      }
+
+      footer {
+        max-width: 52rem;
+        margin: 1.5rem auto 0;
+        padding: 0 0.25rem;
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: space-between;
+        gap: 0.75rem;
+        font-size: 0.8125rem;
+        color: var(--ink-muted);
+      }
+
+      footer nav {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 1rem;
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <div class="header-inner">
+        <a class="brand" href="../">
+          <img src="../icons/icon-192.png" alt="Logotipo de HuchApp" width="40" height="40" />
+          <div>
+            <p class="brand-title">HuchApp</p>
+            <p class="brand-sub">Economía doméstica compartida y privada</p>
+          </div>
+        </a>
+        <nav class="top-nav" aria-label="Navegación legal">
+          <a class="nav-link" href="../privacidad/">Política de privacidad</a>
+          <a class="nav-link" href="https://manudev.es/huchapp/" rel="noopener noreferrer">Web de HuchApp</a>
+          <a class="nav-link nav-link-primary" href="../">Abrir HuchApp</a>
+        </nav>
+      </div>
+    </header>
+
+    <main>
+      <article>
+        <h1>Condiciones del servicio</h1>
+        <p class="meta">
+          Última actualización: enero de 2027 · Titular: <strong>Manuel David Ruiz Rubio</strong> ·
+          Contacto: <a href="mailto:manolo.developer@gmail.com">manolo.developer@gmail.com</a>
+        </p>
+
+        <div class="highlight">
+          Al utilizar <strong>HuchApp</strong> aceptas estas condiciones de uso. HuchApp es una herramienta personal y
+          familiar de registro de gastos e ingresos domésticos que opera de forma local en tu dispositivo y, si lo
+          eliges, sincroniza datos cifrados en tu propia cuenta de Google Drive.
+        </div>
+
+        <h2>1. Objeto y alcance del servicio</h2>
+        <p>
+          <strong>HuchApp</strong> (<a href="https://huchapp.manudev.es/">https://huchapp.manudev.es/</a>, con página
+          informativa en <a href="https://manudev.es/huchapp/">https://manudev.es/huchapp/</a>) es una aplicación web
+          progresiva (PWA) ofrecida por <strong>Manuel David Ruiz Rubio</strong> para ayudar a organizar cuentas,
+          movimientos, presupuestos y gastos planificados dentro de un hogar.
+        </p>
+        <p>
+          HuchApp no presta servicios bancarios, fiscales, contables ni de <strong>asesoramiento financiero</strong>.
+          Las cifras, saldos y presupuestos mostrados dependen exclusivamente de los registros que introduzcan los
+          miembros del hogar.
+        </p>
+
+        <h2>2. Responsabilidad sobre la clave maestra y copias de seguridad</h2>
+        <ul>
+          <li>
+            <strong>Clave maestra irrecuperable:</strong> la sincronización cifrada y las copias de seguridad locales
+            (<code>.huchbackup</code>) dependen de la <strong>clave maestra del hogar</strong> que tú defines. Debido al
+            cifrado de extremo a extremo sin almacenamiento en servidor, la clave maestra
+            <strong>no es recuperable</strong> por el titular si la pierdes u olvidas.
+          </li>
+          <li>
+            <strong>Custodia y copias de seguridad:</strong> eres responsable de conservar de forma segura la clave
+            maestra, los PIN de acceso y tus <strong>copias de seguridad</strong> periódicas, especialmente antes de
+            borrar datos del navegador o cambiar de dispositivo.
+          </li>
+          <li>
+            <strong>Entorno de hogar de confianza:</strong> HuchApp está concebida para convivientes de confianza que
+            comparten una misma clave maestra del hogar; el PIN identifica la autoría y oculta las cuentas personales
+            dentro de la interfaz de la aplicación.
+          </li>
+        </ul>
+
+        <h2>3. Uso de Google Drive y servicios de terceros</h2>
+        <p>
+          Si activas la sincronización con <strong>Google Drive</strong>, autorizas a HuchApp a leer y escribir archivos
+          cifrados en la carpeta que crees o vincules. La gestión de permisos de compartición de esa carpeta en Google
+          Drive (con quién la compartes y con qué rol) y el cumplimiento de las condiciones de uso de Google corresponden
+          exclusivamente al usuario.
+        </p>
+        <p>
+          El tratamiento de datos asociado a esta integración se detalla en la
+          <a href="../privacidad/">Política de privacidad</a>.
+        </p>
+
+        <h2>4. Uso aceptable</h2>
+        <p>Te comprometes a utilizar HuchApp de forma lícita y a no:</p>
+        <ul>
+          <li>
+            Intentar vulnerar, saturar o interferir con los endpoints de intercambio OAuth o con la infraestructura de
+            alojamiento de la aplicación.
+          </li>
+          <li>
+            Utilizar la aplicación para almacenar o distribuir contenidos ilícitos o que infrinjan derechos de terceros.
+          </li>
+        </ul>
+
+        <h2>5. Disponibilidad y limitación de responsabilidad</h2>
+        <p>
+          HuchApp se ofrece <strong>«tal cual»</strong> (<em>as-is</em>) y según disponibilidad, sin garantías expresas o
+          implícitas de disponibilidad ininterrumpida o idoneidad para un propósito comercial concreto. En la máxima
+          medida permitida por la legislación aplicable, <strong>Manuel David Ruiz Rubio</strong> no será responsable de
+          pérdidas de datos derivadas de la pérdida de la clave maestra, el borrado de almacenamiento local del
+          navegador, incidencias en cuentas o servicios de terceros (como Google Drive) o decisiones financieras tomadas
+          a partir de los registros de la aplicación.
+        </p>
+
+        <h2>6. Propiedad intelectual y modificaciones</h2>
+        <p>
+          El diseño, la marca <strong>HuchApp</strong>, el logotipo y el código de la aplicación pertenecen a su titular
+          o se distribuyen conforme a la licencia publicada en su repositorio. Estas condiciones pueden actualizarse para
+          reflejar mejoras o cambios legales; el uso continuado de la aplicación tras la publicación de una nueva
+          versión implica la aceptación de las condiciones vigentes.
+        </p>
+
+        <h2>7. Contacto</h2>
+        <p>
+          Para consultas, incidencias o comunicaciones relacionadas con estas Condiciones del servicio, escribe a
+          <a href="mailto:manolo.developer@gmail.com">manolo.developer@gmail.com</a>.
+        </p>
+      </article>
+
+      <footer>
+        <span>© 2027 Manuel David Ruiz Rubio · HuchApp</span>
+        <nav aria-label="Enlaces del pie">
+          <a href="../">Volver a HuchApp</a>
+          <a href="../privacidad/">Política de privacidad</a>
+          <a href="https://manudev.es/huchapp/" rel="noopener noreferrer">manudev.es/huchapp</a>
+          <a href="mailto:manolo.developer@gmail.com">Soporte</a>
+        </nav>
+      </footer>
+    </main>
+  </body>
+</html>

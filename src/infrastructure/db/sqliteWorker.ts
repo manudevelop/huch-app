@@ -1,38 +1,32 @@
 /// <reference lib="webworker" />
 
 import sqlite3InitModule, { type Database } from '@sqlite.org/sqlite-wasm';
+import {
+  initializeSqliteWithOpfs,
+  isOpfsLockedError,
+  OPFS_LOCKED_ERROR_CODE,
+  type InitializedSqliteDb,
+} from './opfsInit';
 import type { SqliteWorkerRequest, SqliteWorkerResponse } from './sqliteClient';
 
-const DB_FILENAME = '/huch-app.sqlite3';
-const SAH_POOL_NAME = 'huch-opfs';
-
-let db: Database | null = null;
+let activeSession: InitializedSqliteDb<Database> | null = null;
 
 async function initDatabase(): Promise<{ persistent: boolean }> {
   const sqlite3 = await sqlite3InitModule();
-
-  let persistent = false;
-  try {
-    const poolUtil = await sqlite3.installOpfsSAHPoolVfs({
-      name: SAH_POOL_NAME,
-      clearOnInit: false,
-    });
-    db = new poolUtil.OpfsSAHPoolDb(DB_FILENAME);
-    persistent = true;
-  } catch {
-    db = new sqlite3.oo1.DB(':memory:', 'c');
-    persistent = false;
-  }
-
-  db.exec('PRAGMA foreign_keys = ON;');
-  return { persistent };
+  activeSession = await initializeSqliteWithOpfs<Database>({
+    sqlite3: {
+      installOpfsSAHPoolVfs: (opts) => sqlite3.installOpfsSAHPoolVfs(opts),
+      createMemoryDb: () => new sqlite3.oo1.DB(':memory:', 'c'),
+    },
+  });
+  return { persistent: activeSession.persistent };
 }
 
 function getDb(): Database {
-  if (!db) {
+  if (!activeSession) {
     throw new Error('La base de datos SQLite aún no está inicializada.');
   }
-  return db;
+  return activeSession.db;
 }
 
 self.onmessage = async (event: MessageEvent<SqliteWorkerRequest>) => {
@@ -68,9 +62,9 @@ self.onmessage = async (event: MessageEvent<SqliteWorkerRequest>) => {
         break;
       }
       case 'close': {
-        if (db) {
-          db.close();
-          db = null;
+        if (activeSession) {
+          activeSession.release();
+          activeSession = null;
         }
         break;
       }
@@ -80,7 +74,12 @@ self.onmessage = async (event: MessageEvent<SqliteWorkerRequest>) => {
     self.postMessage(response);
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
-    const response: SqliteWorkerResponse = { id: req.id, ok: false, error: message };
+    const response: SqliteWorkerResponse = {
+      id: req.id,
+      ok: false,
+      error: message,
+      code: isOpfsLockedError(error) ? OPFS_LOCKED_ERROR_CODE : undefined,
+    };
     self.postMessage(response);
   }
 };

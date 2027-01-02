@@ -182,10 +182,10 @@ export function CategoriesPanel({
 
   function renderTreeSection(title: string, nodes: readonly CategoryTreeNode[]) {
     return (
-      <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-        <h3 className="text-base font-semibold text-slate-900">{title}</h3>
+      <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+        <h3 className="text-base font-semibold text-slate-900 dark:text-slate-100">{title}</h3>
         {nodes.length === 0 ? (
-          <p className="mt-3 text-sm text-slate-500">Sin categorías en este grupo.</p>
+          <p className="mt-3 text-sm text-slate-500 dark:text-slate-400">Sin categorías en este grupo.</p>
         ) : (
           <ul className="mt-4 space-y-4">
             {nodes.map((parent) => {
@@ -197,21 +197,21 @@ export function CategoriesPanel({
               return (
                 <li
                   key={parent.id}
-                  className="rounded-xl border border-slate-200 bg-slate-50/60 p-4"
+                  className="rounded-xl border border-slate-200 bg-slate-50/60 p-4 dark:border-slate-800 dark:bg-slate-800/50"
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="flex items-center gap-2">
                       <span
                         className={
                           parent.isArchived
-                            ? 'font-semibold text-slate-400 line-through'
-                            : 'font-semibold text-slate-900'
+                            ? 'font-semibold text-slate-400 line-through dark:text-slate-500'
+                            : 'font-semibold text-slate-900 dark:text-slate-100'
                         }
                       >
                         {parent.name}
                       </span>
                       {parent.isArchived && (
-                        <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-800">
+                        <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-800 dark:bg-amber-950/70 dark:text-amber-200">
                           Archivada
                         </span>
                       )}
@@ -228,7 +228,7 @@ export function CategoriesPanel({
                               setChildName('');
                               setError(null);
                             }}
-                            className="rounded-lg border border-teal-200 bg-white px-2.5 py-1 text-xs font-medium text-teal-800 hover:bg-teal-50"
+                            className="rounded-lg border border-teal-200 bg-white px-2.5 py-1 text-xs font-medium text-teal-800 hover:bg-teal-50 dark:border-teal-800 dark:bg-slate-900 dark:text-teal-300 dark:hover:bg-teal-950/50"
                           >
                             + Subcategoría
                           </button>
@@ -240,7 +240,7 @@ export function CategoriesPanel({
                               setRenameInput(parent.name);
                               setError(null);
                             }}
-                            className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                            className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
                           >
                             Renombrar
                           </button>
@@ -249,7 +249,7 @@ export function CategoriesPanel({
                             aria-label={`Archivar ${parent.name}`}
                             disabled={busy}
                             onClick={() => handleArchive(parent.id)}
-                            className="rounded-lg border border-rose-200 bg-white px-2.5 py-1 text-xs font-medium text-rose-700 hover:bg-rose-50"
+                            className="rounded-lg border border-rose-200 bg-white px-2.5 py-1 text-xs font-medium text-rose-700 hover:bg-rose-50 dark:border-rose-900 dark:bg-slate-900 dark:text-rose-300 dark:hover:bg-rose-950/50"
                           >
                             Archivar
                           </button>
@@ -261,7 +261,7 @@ export function CategoriesPanel({
                           aria-label={`Restaurar ${parent.name}`}
                           disabled={busy}
                           onClick={() => handleRestore(parent.id)}
-                          className="rounded-lg border border-teal-200 bg-white px-2.5 py-1 text-xs font-medium text-teal-700 hover:bg-teal-50"
+                          className="rounded-lg border border-teal-200 bg-white px-2.5 py-1 text-xs font-medium text-teal-700 hover:bg-teal-50 dark:border-teal-800 dark:bg-slate-900 dark:text-teal-300 dark:hover:bg-teal-950/50"
                         >
                           Restaurar
                         </button>
@@ -278,7 +278,7 @@ export function CategoriesPanel({
                       <div className="flex-1">
                         <label
                           htmlFor={`rename-cat-${parent.id}`}
-                          className="block text-xs font-medium text-slate-700"
+                          className="block text-xs font-medium text-slate-700 dark:text-slate-300"
                         >
                           Nuevo nombre para {parent.name}
                         </label>
@@ -287,13 +287,13 @@ export function CategoriesPanel({
                           type="text"
                           value={renameInput}
                           onChange={(e) => setRenameInput(e.target.value)}
-                          className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-sm"
+                          className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
                         />
                       </div>
                       <button
                         type="submit"
                         disabled={busy}
-                        className="rounded-lg bg-teal-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-teal-800"
+                        className="rounded-lg bg-teal-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-teal-800 dark:bg-teal-600 dark:hover:bg-teal-500"
                       >
                         Guardar nombre
                       </button>
@@ -309,7 +309,7 @@ export function CategoriesPanel({
                       <div className="flex-1">
                         <label
                           htmlFor={`add-child-${parent.id}`}
-                          className="block text-xs font-medium text-slate-700"
+                          className="block text-xs font-medium text-slate-700 dark:text-slate-300"
                         >
                           Nueva subcategoría para {parent.name}
                         </label>
@@ -319,13 +319,13 @@ export function CategoriesPanel({
                           value={childName}
                           onChange={(e) => setChildName(e.target.value)}
                           placeholder="Ej. Telecomunicaciones"
-                          className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-sm"
+                          className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-sm text-slate-900 placeholder:text-slate-400 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:placeholder:text-slate-500"
                         />
                       </div>
                       <button
                         type="submit"
                         disabled={busy}
-                        className="rounded-lg bg-teal-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-teal-800"
+                        className="rounded-lg bg-teal-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-teal-800 dark:bg-teal-600 dark:hover:bg-teal-500"
                       >
                         Guardar subcategoría
                       </button>
@@ -333,19 +333,19 @@ export function CategoriesPanel({
                   )}
 
                   {parent.children.length > 0 && (
-                    <ul className="mt-3 space-y-2 border-l-2 border-teal-200 pl-3">
+                    <ul className="mt-3 space-y-2 border-l-2 border-teal-200 pl-3 dark:border-teal-800">
                       {parent.children.map((child) => {
                         const isRenamingChild =
                           action.kind === 'rename' && action.categoryId === child.id;
 
                         return (
-                          <li key={child.id} className="rounded-lg bg-white px-3 py-2">
+                          <li key={child.id} className="rounded-lg bg-white px-3 py-2 dark:bg-slate-900">
                             <div className="flex flex-wrap items-center justify-between gap-2">
                               <span
                                 className={
                                   child.isArchived
-                                    ? 'text-sm text-slate-400 line-through'
-                                    : 'text-sm text-slate-800'
+                                    ? 'text-sm text-slate-400 line-through dark:text-slate-500'
+                                    : 'text-sm text-slate-800 dark:text-slate-200'
                                 }
                               >
                                 {child.name}
@@ -362,7 +362,7 @@ export function CategoriesPanel({
                                         setRenameInput(child.name);
                                         setError(null);
                                       }}
-                                      className="rounded-md border border-slate-200 px-2 py-0.5 text-xs text-slate-700 hover:bg-slate-50"
+                                      className="rounded-md border border-slate-200 px-2 py-0.5 text-xs text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
                                     >
                                       Renombrar
                                     </button>
@@ -371,7 +371,7 @@ export function CategoriesPanel({
                                       aria-label={`Archivar ${child.name}`}
                                       disabled={busy}
                                       onClick={() => handleArchive(child.id)}
-                                      className="rounded-md border border-rose-200 px-2 py-0.5 text-xs text-rose-700 hover:bg-rose-50"
+                                      className="rounded-md border border-rose-200 px-2 py-0.5 text-xs text-rose-700 hover:bg-rose-50 dark:border-rose-900 dark:text-rose-300 dark:hover:bg-rose-950/50"
                                     >
                                       Archivar
                                     </button>
@@ -383,7 +383,7 @@ export function CategoriesPanel({
                                     aria-label={`Restaurar ${child.name}`}
                                     disabled={busy}
                                     onClick={() => handleRestore(child.id)}
-                                    className="rounded-md border border-teal-200 px-2 py-0.5 text-xs text-teal-700 hover:bg-teal-50"
+                                    className="rounded-md border border-teal-200 px-2 py-0.5 text-xs text-teal-700 hover:bg-teal-50 dark:border-teal-800 dark:text-teal-300 dark:hover:bg-teal-950/50"
                                   >
                                     Restaurar
                                   </button>
@@ -400,7 +400,7 @@ export function CategoriesPanel({
                                 <div className="flex-1">
                                   <label
                                     htmlFor={`rename-cat-${child.id}`}
-                                    className="block text-xs font-medium text-slate-700"
+                                    className="block text-xs font-medium text-slate-700 dark:text-slate-300"
                                   >
                                     Nuevo nombre para {child.name}
                                   </label>
@@ -409,13 +409,13 @@ export function CategoriesPanel({
                                     type="text"
                                     value={renameInput}
                                     onChange={(e) => setRenameInput(e.target.value)}
-                                    className="mt-1 w-full rounded-lg border border-slate-300 px-2.5 py-1 text-sm"
+                                    className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
                                   />
                                 </div>
                                 <button
                                   type="submit"
                                   disabled={busy}
-                                  className="rounded-lg bg-teal-700 px-3 py-1 text-xs font-semibold text-white hover:bg-teal-800"
+                                  className="rounded-lg bg-teal-700 px-3 py-1 text-xs font-semibold text-white hover:bg-teal-800 dark:bg-teal-600 dark:hover:bg-teal-500"
                                 >
                                   Guardar nombre
                                 </button>
@@ -437,31 +437,31 @@ export function CategoriesPanel({
 
   return (
     <section className="space-y-5">
-      <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+      <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h2 className="text-base font-semibold text-slate-900">
+            <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100">
               Categorías compartidas (2 niveles)
             </h2>
-            <p className="text-xs text-slate-500">
+            <p className="text-xs text-slate-500 dark:text-slate-400">
               Árbol común para todo el hogar. Cada categoría padre engloba a sus
               subcategorías.
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-3">
-            <label className="inline-flex items-center gap-2 text-xs font-medium text-slate-600">
+            <label className="inline-flex items-center gap-2 text-xs font-medium text-slate-600 dark:text-slate-300">
               <input
                 type="checkbox"
                 checked={showArchived}
                 onChange={(e) => setShowArchived(e.target.checked)}
-                className="rounded border-slate-300 text-teal-700 focus:ring-teal-600"
+                className="rounded border-slate-300 text-teal-700 focus:ring-teal-600 dark:border-slate-600"
               />
               Mostrar archivadas
             </label>
             <button
               type="button"
               onClick={openCreateModal}
-              className="rounded-xl bg-teal-700 px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-teal-800 sm:text-sm"
+              className="rounded-xl bg-teal-700 px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-teal-800 dark:bg-teal-600 dark:hover:bg-teal-500 sm:text-sm"
             >
               + Nueva categoría
             </button>
@@ -471,13 +471,13 @@ export function CategoriesPanel({
         {error && (
           <div
             role="alert"
-            className="mt-3 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-800"
+            className="mt-3 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-800 dark:border-rose-900 dark:bg-rose-950/50 dark:text-rose-200"
           >
             {error}
           </div>
         )}
         {feedback && (
-          <p className="mt-3 text-sm font-medium text-emerald-700">{feedback}</p>
+          <p className="mt-3 text-sm font-medium text-emerald-700 dark:text-emerald-400">{feedback}</p>
         )}
       </div>
 
@@ -493,7 +493,7 @@ export function CategoriesPanel({
         {createError && (
           <div
             role="alert"
-            className="mb-4 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-800"
+            className="mb-4 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-800 dark:border-rose-900 dark:bg-rose-950/50 dark:text-rose-200"
           >
             {createError}
           </div>
@@ -507,7 +507,7 @@ export function CategoriesPanel({
           <div>
             <label
               htmlFor="new-parent-category"
-              className="block text-xs font-medium text-slate-700"
+              className="block text-xs font-medium text-slate-700 dark:text-slate-300"
             >
               Nueva categoría principal
             </label>
@@ -517,14 +517,14 @@ export function CategoriesPanel({
               value={newParentName}
               onChange={(e) => setNewParentName(e.target.value)}
               placeholder="Ej. Mascotas"
-              className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+              className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:placeholder:text-slate-500"
             />
           </div>
 
           <div>
             <label
               htmlFor="new-parent-kind"
-              className="block text-xs font-medium text-slate-700"
+              className="block text-xs font-medium text-slate-700 dark:text-slate-300"
             >
               Tipo de categoría
             </label>
@@ -532,26 +532,26 @@ export function CategoriesPanel({
               id="new-parent-kind"
               value={newParentKind}
               onChange={(e) => setNewParentKind(e.target.value as CategoryKind)}
-              className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm"
+              className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
             >
               <option value="expense">Gasto</option>
               <option value="income">Ingreso</option>
             </select>
           </div>
 
-          <div className="flex flex-wrap justify-end gap-2 border-t border-slate-100 pt-3 sm:col-span-2">
+          <div className="flex flex-wrap justify-end gap-2 border-t border-slate-100 pt-3 dark:border-slate-800 sm:col-span-2">
             <button
               type="button"
               disabled={busy}
               onClick={closeCreateModal}
-              className="rounded-xl border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-60"
+              className="rounded-xl border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-60 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
             >
               Cancelar
             </button>
             <button
               type="submit"
               disabled={busy}
-              className="rounded-xl bg-teal-700 px-4 py-2 text-sm font-semibold text-white transition hover:bg-teal-800 disabled:opacity-60"
+              className="rounded-xl bg-teal-700 px-4 py-2 text-sm font-semibold text-white transition hover:bg-teal-800 disabled:opacity-60 dark:bg-teal-600 dark:hover:bg-teal-500"
             >
               Añadir categoría
             </button>

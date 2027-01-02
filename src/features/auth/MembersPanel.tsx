@@ -201,9 +201,9 @@ export function MembersPanel({
   }
 
   return (
-    <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+    <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-base font-semibold text-slate-900">
+        <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100">
           Miembros del hogar
         </h2>
         <div className="flex flex-wrap items-center gap-2">
@@ -219,14 +219,14 @@ export function MembersPanel({
               setNextPinInput('');
               setError(null);
             }}
-            className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+            className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
           >
             Cambiar mi PIN
           </button>
           <button
             type="button"
             onClick={openCreateModal}
-            className="rounded-xl bg-teal-700 px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-teal-800 sm:text-sm"
+            className="rounded-xl bg-teal-700 px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-teal-800 dark:bg-teal-600 dark:hover:bg-teal-500 sm:text-sm"
           >
             + Añadir conviviente
           </button>
@@ -236,29 +236,29 @@ export function MembersPanel({
       {error && (
         <div
           role="alert"
-          className="mt-3 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-800"
+          className="mt-3 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-800 dark:border-rose-900 dark:bg-rose-950/50 dark:text-rose-200"
         >
           {error}
         </div>
       )}
       {feedback && (
-        <p className="mt-3 text-sm text-emerald-700">{feedback}</p>
+        <p className="mt-3 text-sm text-emerald-700 dark:text-emerald-400">{feedback}</p>
       )}
 
       {action.kind === 'change-own-pin' && (
         <form
           onSubmit={handleChangeOwnPin}
-          className="mt-4 rounded-xl border border-teal-200 bg-teal-50/50 p-4 space-y-3"
+          className="mt-4 space-y-3 rounded-xl border border-teal-200 bg-teal-50/50 p-4 dark:border-teal-900 dark:bg-teal-950/30"
           noValidate
         >
-          <h3 className="text-sm font-semibold text-teal-900">
+          <h3 className="text-sm font-semibold text-teal-900 dark:text-teal-200">
             Cambiar mi PIN ({currentUser.name})
           </h3>
           <div className="grid gap-3 sm:grid-cols-2">
             <div>
               <label
                 htmlFor="own-pin-current"
-                className="block text-xs font-medium text-slate-700"
+                className="block text-xs font-medium text-slate-700 dark:text-slate-300"
               >
                 PIN actual
               </label>
@@ -269,13 +269,13 @@ export function MembersPanel({
                 maxLength={6}
                 value={currentPinInput}
                 onChange={(e) => setCurrentPinInput(e.target.value)}
-                className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
+                className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
               />
             </div>
             <div>
               <label
                 htmlFor="own-pin-new"
-                className="block text-xs font-medium text-slate-700"
+                className="block text-xs font-medium text-slate-700 dark:text-slate-300"
               >
                 Nuevo PIN (4–6 dígitos)
               </label>
@@ -286,21 +286,21 @@ export function MembersPanel({
                 maxLength={6}
                 value={nextPinInput}
                 onChange={(e) => setNextPinInput(e.target.value)}
-                className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
+                className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
               />
             </div>
           </div>
           <button
             type="submit"
             disabled={busy}
-            className="rounded-lg bg-teal-700 px-3 py-2 text-xs font-semibold text-white hover:bg-teal-800 disabled:opacity-60"
+            className="rounded-lg bg-teal-700 px-3 py-2 text-xs font-semibold text-white hover:bg-teal-800 disabled:opacity-60 dark:bg-teal-600 dark:hover:bg-teal-500"
           >
             Actualizar PIN
           </button>
         </form>
       )}
 
-      <ul className="mt-4 divide-y divide-slate-100">
+      <ul className="mt-4 divide-y divide-slate-100 dark:divide-slate-800">
         {members.map((member) => {
           const isCurrent = member.id === currentUser.id;
           const isRenaming =
@@ -312,9 +312,9 @@ export function MembersPanel({
             <li key={member.id} className="py-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
-                  <span className="font-medium text-slate-900">{member.name}</span>
+                  <span className="font-medium text-slate-900 dark:text-slate-100">{member.name}</span>
                   {isCurrent && (
-                    <span className="rounded-full bg-teal-100 px-2 py-0.5 text-xs font-medium text-teal-800">
+                    <span className="rounded-full bg-teal-100 px-2 py-0.5 text-xs font-medium text-teal-800 dark:bg-teal-950/70 dark:text-teal-200">
                       Tú
                     </span>
                   )}
@@ -329,7 +329,7 @@ export function MembersPanel({
                       setRenameInput(member.name);
                       setError(null);
                     }}
-                    className="rounded-lg border border-slate-200 px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                    className="rounded-lg border border-slate-200 px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
                   >
                     Renombrar
                   </button>
@@ -343,7 +343,7 @@ export function MembersPanel({
                         setNextPinInput('');
                         setError(null);
                       }}
-                      className="rounded-lg border border-slate-200 px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                      className="rounded-lg border border-slate-200 px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
                     >
                       Restablecer PIN
                     </button>
@@ -354,7 +354,7 @@ export function MembersPanel({
                     aria-label={`Desactivar a ${member.name}`}
                     disabled={!canDeactivate || busy}
                     onClick={() => requestDeactivate(member)}
-                    className="rounded-lg border border-rose-200 px-2.5 py-1 text-xs font-medium text-rose-700 hover:bg-rose-50 disabled:cursor-not-allowed disabled:opacity-40"
+                    className="rounded-lg border border-rose-200 px-2.5 py-1 text-xs font-medium text-rose-700 hover:bg-rose-50 disabled:cursor-not-allowed disabled:opacity-40 dark:border-rose-900 dark:text-rose-300 dark:hover:bg-rose-950/50"
                   >
                     Desactivar
                   </button>
@@ -370,7 +370,7 @@ export function MembersPanel({
                   <div className="flex-1">
                     <label
                       htmlFor={`rename-${member.id}`}
-                      className="block text-xs font-medium text-slate-700"
+                      className="block text-xs font-medium text-slate-700 dark:text-slate-300"
                     >
                       Nuevo nombre para {member.name}
                     </label>
@@ -379,13 +379,13 @@ export function MembersPanel({
                       type="text"
                       value={renameInput}
                       onChange={(e) => setRenameInput(e.target.value)}
-                      className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm"
+                      className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
                     />
                   </div>
                   <button
                     type="submit"
                     disabled={busy}
-                    className="rounded-lg bg-teal-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-teal-800"
+                    className="rounded-lg bg-teal-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-teal-800 dark:bg-teal-600 dark:hover:bg-teal-500"
                   >
                     Confirmar nombre
                   </button>
@@ -401,7 +401,7 @@ export function MembersPanel({
                   <div className="flex-1">
                     <label
                       htmlFor={`reset-pin-${member.id}`}
-                      className="block text-xs font-medium text-slate-700"
+                      className="block text-xs font-medium text-slate-700 dark:text-slate-300"
                     >
                       Nuevo PIN para {member.name}
                     </label>
@@ -412,13 +412,13 @@ export function MembersPanel({
                       maxLength={6}
                       value={nextPinInput}
                       onChange={(e) => setNextPinInput(e.target.value)}
-                      className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm"
+                      className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
                     />
                   </div>
                   <button
                     type="submit"
                     disabled={busy}
-                    className="rounded-lg bg-teal-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-teal-800"
+                    className="rounded-lg bg-teal-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-teal-800 dark:bg-teal-600 dark:hover:bg-teal-500"
                   >
                     Guardar nuevo PIN
                   </button>
@@ -438,7 +438,7 @@ export function MembersPanel({
         {createError && (
           <div
             role="alert"
-            className="mb-4 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-800"
+            className="mb-4 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-800 dark:border-rose-900 dark:bg-rose-950/50 dark:text-rose-200"
           >
             {createError}
           </div>
@@ -448,7 +448,7 @@ export function MembersPanel({
           <div>
             <label
               htmlFor="add-member-name"
-              className="block text-xs font-medium text-slate-700"
+              className="block text-xs font-medium text-slate-700 dark:text-slate-300"
             >
               Nombre del nuevo miembro
             </label>
@@ -458,13 +458,13 @@ export function MembersPanel({
               value={newName}
               onChange={(e) => setNewName(e.target.value)}
               placeholder="Ej. Luis"
-              className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+              className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:placeholder:text-slate-500"
             />
           </div>
           <div>
             <label
               htmlFor="add-member-pin"
-              className="block text-xs font-medium text-slate-700"
+              className="block text-xs font-medium text-slate-700 dark:text-slate-300"
             >
               PIN inicial (4–6 dígitos)
             </label>
@@ -476,22 +476,22 @@ export function MembersPanel({
               value={newPin}
               onChange={(e) => setNewPin(e.target.value)}
               placeholder="1234"
-              className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm tracking-widest"
+              className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm tracking-widest text-slate-900 placeholder:text-slate-400 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:placeholder:text-slate-500"
             />
           </div>
-          <div className="flex flex-wrap justify-end gap-2 border-t border-slate-100 pt-3 sm:col-span-2">
+          <div className="flex flex-wrap justify-end gap-2 border-t border-slate-100 pt-3 dark:border-slate-800 sm:col-span-2">
             <button
               type="button"
               disabled={busy}
               onClick={closeCreateModal}
-              className="rounded-xl border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-60"
+              className="rounded-xl border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-60 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
             >
               Cancelar
             </button>
             <button
               type="submit"
               disabled={busy}
-              className="rounded-xl bg-teal-700 px-4 py-2 text-sm font-semibold text-white transition hover:bg-teal-800 disabled:opacity-60"
+              className="rounded-xl bg-teal-700 px-4 py-2 text-sm font-semibold text-white transition hover:bg-teal-800 disabled:opacity-60 dark:bg-teal-600 dark:hover:bg-teal-500"
             >
               Añadir miembro
             </button>
