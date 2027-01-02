@@ -76,6 +76,7 @@ npm run release
 | UI | `sticky-header-and-user-theme` | Completado | Cabecera superior siempre fija, modal de ajustes personales por usuario y modo claro/oscuro/sistema local |
 | Legal | `oauth-branding-and-legal-pages` | Completado | Páginas estáticas públicas de Privacidad y Condiciones, exclusiones SW y enlaces legales para Google OAuth |
 | Release | `user-changelog-and-versioning` | Completado | `CHANGELOG.md` para usuarios finales, consolidación SemVer (`npm run release`), puerta CI hacia `main`, página `/changelog/` y versión visible en Hogar |
+| Release | `auto-release-tag-and-github-release` | Completado | Extractor `npm run changelog:notes`, creación automática e idempotente de tag `vX.Y.Z` + GitHub Release al publicar en `main` y deduplicación de `pages.yml` |
 
 ## Flujo de trabajo (Git Flow + OpenSpec)
 
