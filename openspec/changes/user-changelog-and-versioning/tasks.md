@@ -24,7 +24,7 @@
 ## 5. Puerta de calidad en CI y entrega por Pull Request
 
 - [x] 5.1 Actualizar `.github/workflows/ci.yml` para ejecutar `npm run changelog:check` en todas las PRs/pushes y `npm run changelog:check -- --release` cuando el evento sea una PR hacia `main` (`github.base_ref == 'main'`) o un push a `main`; verificar revisando la sintaxis del workflow y ejecutando localmente `npm run changelog:check`, `npm run changelog:check -- --release`, `npm run typecheck`, `npm test` y `npm run build` sin errores.
-- [ ] 5.2 Confirmar que todos los cambios están commiteados en `feature/user-changelog-and-versioning`, abrir la Pull Request hacia `develop` vinculada al Issue (`Closes #<n>`) y verificar que todas las comprobaciones de GitHub Actions CI finalizan en verde.
+- [x] 5.2 Confirmar que todos los cambios están commiteados en `feature/user-changelog-and-versioning`, abrir la Pull Request hacia `develop` vinculada al Issue (`Closes #<n>`) y verificar que todas las comprobaciones de GitHub Actions CI finalizan en verde.
 
 ## Workflow follow-up
 
