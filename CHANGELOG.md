@@ -4,6 +4,9 @@ Consulta aquí las novedades, mejoras y correcciones publicadas en HuchApp para 
 
 ## [Unreleased]
 
+### Mejoras
+- Mayor privacidad en la sincronización con Google Drive: HuchApp solicita ahora únicamente el permiso mínimo para acceder a su propia carpeta cifrada del hogar, sin visibilidad sobre el resto de archivos de tu Drive.
+
 ## [0.2.0] - 2027-01-02
 
 ### Novedades

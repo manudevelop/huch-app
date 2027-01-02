@@ -105,13 +105,13 @@ HuchApp cifra todos los deltas, snapshots y tickets **en el navegador** con la c
    - **Vínculo a la política de privacidad**: `https://huchapp.manudev.es/privacidad`
    - **Vínculo a las condiciones del servicio**: `https://huchapp.manudev.es/condiciones`
    - **Dominios autorizados**: `manudev.es` (cubre tanto `manudev.es/huchapp/` como `huchapp.manudev.es`)
-3. En **Google Auth Platform → Audience**, elige **External**:
-   - Para uso privado familiar sin verificación pública puedes mantenerlo en **Testing** añadiendo los correos como *Test users* (hasta 100 usuarios, los *refresh tokens* caducan a los 7 días).
-   - Al publicar en **Production**, ten en cuenta que el alcance actual `https://www.googleapis.com/auth/drive` es un scope **restringido**: publicar la pantalla de marca funciona para evitar la caducidad de 7 días en pruebas, mientras que completar la verificación pública oficial de Google para un scope restringido suele requerir una evaluación de seguridad **CASA**.
-4. En **Clients → Create OAuth client ID**, elige **Web application**:
+3. En **Google Auth Platform → Acceso a datos (Data Access)**, añade únicamente el alcance **no sensible**:
+   - `https://www.googleapis.com/auth/drive.file` *(limita técnicamente el acceso solo a la carpeta y archivos cifrados creados por HuchApp; no requiere evaluación de seguridad CASA ni vídeo de verificación de alcances restringidos).*
+4. En **Google Auth Platform → Público (Audience)**, elige **External** y publica en **Production** (o mantén **Testing** si solo quieres probar con usuarios concretos).
+5. En **Clients → Create OAuth client ID**, elige **Web application**:
    - **Authorized JavaScript origins**: `https://huchapp.manudev.es` (y `http://localhost:8788` si pruebas con `wrangler dev`).
    - **Authorized redirect URIs**: `https://huchapp.manudev.es/` (con barra final).
-5. Anota el **Client ID** y el **Client Secret**.
+6. Anota el **Client ID** y el **Client Secret**.
 
 ### 2. Configurar variables de entorno en Cloudflare Pages
 
@@ -125,8 +125,7 @@ En tu proyecto de Cloudflare Pages (**Settings → Environment variables**, en P
 
 Consulta también [`.env.example`](./.env.example).
 
-### 3. Compartir la carpeta del hogar entre convivientes
+### 3. Sincronizar varios dispositivos del hogar
 
-1. El primer miembro crea el hogar en HuchApp, entra en la pestaña **Hogar → Sincronización cifrada (Google Drive)**, pulsa **Conectar Google Drive**, crea la carpeta del hogar y pulsa **Sincronizar ahora**.
-2. En Google Drive, comparte esa carpeta con permiso de **Editor** con las cuentas de Google del resto de miembros del hogar.
-3. Cada nuevo dispositivo abre HuchApp, elige **Unirme desde Google Drive**, conecta su cuenta de Google, pega el enlace o ID de la carpeta compartida e introduce la **clave maestra del hogar**. Tras hidratar la base local, accede con su **PIN** personal.
+1. El primer dispositivo crea el hogar en HuchApp, entra en la pestaña **Hogar → Sincronización cifrada (Google Drive)**, pulsa **Conectar Google Drive** con la cuenta de Google del hogar, crea la carpeta del hogar y pulsa **Sincronizar ahora**.
+2. Cada nuevo dispositivo del hogar abre HuchApp, elige **Unirme desde Google Drive**, conecta la **misma cuenta de Google del hogar** (necesario con el alcance no sensible `drive.file`), pega el enlace o ID de la carpeta creada por HuchApp e introduce la **clave maestra del hogar**. Tras hidratar la base local, cada conviviente accede con su propio **perfil y PIN** personal.
