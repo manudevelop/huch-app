@@ -72,6 +72,7 @@ npm run release
 | 7b | `google-drive-oauth` | Completado | Adaptador de Google Drive, OAuth en Cloudflare Pages Functions, onboarding de 2.º dispositivo y tarjeta de sincronización |
 | UI | `sticky-header-and-user-theme` | Completado | Cabecera superior siempre fija, modal de ajustes personales por usuario y modo claro/oscuro/sistema local |
 | Legal | `oauth-branding-and-legal-pages` | Completado | Páginas estáticas públicas de Privacidad y Condiciones, exclusiones SW y enlaces legales para Google OAuth |
+| Release | `user-changelog-and-versioning` | Completado | `CHANGELOG.md` para usuarios finales, consolidación SemVer (`npm run release`), puerta CI hacia `main`, página `/changelog/` y versión visible en Hogar |
 
 ## Flujo de trabajo (Git Flow + OpenSpec)
 
