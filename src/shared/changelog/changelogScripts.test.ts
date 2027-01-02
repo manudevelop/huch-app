@@ -7,6 +7,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 const projectRoot = resolve(__dirname, '../../..');
 const checkScriptPath = resolve(projectRoot, 'scripts/check-changelog.ts');
 const releaseScriptPath = resolve(projectRoot, 'scripts/release-changelog.ts');
+const notesScriptPath = resolve(projectRoot, 'scripts/extract-release-notes.ts');
 
 const tempDirs: string[] = [];
 
@@ -180,5 +181,61 @@ describe('scripts CLI de changelog y release', () => {
     });
     expect(emptyRun.status).toBe(1);
     expect(emptyRun.stderr).toMatch(/no hay cambios pendientes/i);
+  });
+
+  it('extract-release-notes imprime el bloque de package.json por defecto, acepta versión explícita y falla si no existe', () => {
+    const dir = createTempRepo({
+      version: '0.2.0',
+      changelog: `# Historial de cambios
+
+## [Unreleased]
+
+### Novedades
+- Cambio pendiente en desarrollo.
+
+## [0.2.0] - 2027-01-15
+
+### Mejoras
+- Carga más rápida del resumen mensual.
+
+## [0.1.0] - 2027-01-02
+
+### Novedades
+- Versión inicial de HuchApp.
+`,
+    });
+
+    const defaultRun = spawnSync(process.execPath, [notesScriptPath], {
+      cwd: dir,
+      encoding: 'utf-8',
+    });
+    expect(defaultRun.status, defaultRun.stderr).toBe(0);
+    expect(defaultRun.stdout.trim()).toBe(
+      '### Mejoras\n- Carga más rápida del resumen mensual.',
+    );
+
+    const explicitRun = spawnSync(
+      process.execPath,
+      [notesScriptPath, '0.1.0'],
+      {
+        cwd: dir,
+        encoding: 'utf-8',
+      },
+    );
+    expect(explicitRun.status, explicitRun.stderr).toBe(0);
+    expect(explicitRun.stdout.trim()).toBe(
+      '### Novedades\n- Versión inicial de HuchApp.',
+    );
+
+    const missingRun = spawnSync(
+      process.execPath,
+      [notesScriptPath, '9.9.9'],
+      {
+        cwd: dir,
+        encoding: 'utf-8',
+      },
+    );
+    expect(missingRun.status).toBe(1);
+    expect(missingRun.stderr).toContain('9.9.9');
   });
 });

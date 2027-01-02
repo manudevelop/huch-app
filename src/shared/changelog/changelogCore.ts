@@ -509,3 +509,34 @@ export function consolidateUnreleased(
     markdown: formatChangelog(nextParsed),
   };
 }
+
+export function extractReleaseNotes(markdown: string, version: string): string {
+  const normalizedVersion = version.trim().replace(/^v/, '');
+  parseSemVer(normalizedVersion);
+
+  const validation = validateChangelog(markdown);
+  if (!validation.valid || !validation.parsed) {
+    const details = validation.issues
+      .map((issue) =>
+        issue.line ? `Línea ${issue.line}: ${issue.message}` : issue.message,
+      )
+      .join('\n');
+    throw new Error(`CHANGELOG.md contiene errores:\n${details}`);
+  }
+
+  const release = validation.parsed.releases.find(
+    (item) => item.version === normalizedVersion,
+  );
+  if (!release) {
+    throw new Error(
+      `No se encontró la versión ${normalizedVersion} publicada en CHANGELOG.md.`,
+    );
+  }
+
+  const blocks = sortSectionsCanonically(release.sections).map((section) => {
+    const items = section.items.map((item) => `- ${item}`).join('\n');
+    return `### ${section.title}\n${items}`;
+  });
+
+  return `${blocks.join('\n\n')}\n`;
+}
