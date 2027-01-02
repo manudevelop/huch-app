@@ -18,7 +18,7 @@ describe('Cloudflare OAuth handlers (Google Drive)', () => {
           access_token: 'ya29.access',
           refresh_token: '1//refresh',
           expires_in: 3600,
-          scope: 'https://www.googleapis.com/auth/drive',
+          scope: 'https://www.googleapis.com/auth/drive.file',
           token_type: 'Bearer',
         }),
         { status: 200, headers: { 'Content-Type': 'application/json' } },
@@ -43,7 +43,7 @@ describe('Cloudflare OAuth handlers (Google Drive)', () => {
       accessToken: 'ya29.access',
       refreshToken: '1//refresh',
       expiresIn: 3600,
-      scope: 'https://www.googleapis.com/auth/drive',
+      scope: 'https://www.googleapis.com/auth/drive.file',
     });
     expect(JSON.stringify(body)).not.toContain('super-secret-never-leak');
 
@@ -66,7 +66,7 @@ describe('Cloudflare OAuth handlers (Google Drive)', () => {
         JSON.stringify({
           access_token: 'ya29.refreshed',
           expires_in: 3599,
-          scope: 'https://www.googleapis.com/auth/drive',
+          scope: 'https://www.googleapis.com/auth/drive.file',
         }),
         { status: 200, headers: { 'Content-Type': 'application/json' } },
       ),
@@ -83,7 +83,7 @@ describe('Cloudflare OAuth handlers (Google Drive)', () => {
     expect(await response.json()).toEqual({
       accessToken: 'ya29.refreshed',
       expiresIn: 3599,
-      scope: 'https://www.googleapis.com/auth/drive',
+      scope: 'https://www.googleapis.com/auth/drive.file',
     });
 
     const [, init] = fetchMock.mock.calls[0];

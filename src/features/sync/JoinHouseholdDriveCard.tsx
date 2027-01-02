@@ -68,8 +68,9 @@ export function JoinHouseholdDriveCard({
         Unirme a un hogar existente (Google Drive)
       </h2>
       <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">
-        Conecta tu cuenta de Google, indica la carpeta compartida del hogar y verifica
-        la clave maestra para descargar los datos cifrados a este dispositivo.
+        Conecta la misma cuenta de Google Drive del hogar, indica la carpeta del hogar
+        creada por HuchApp y verifica la clave maestra para descargar los datos cifrados
+        a este dispositivo.
       </p>
 
       {error && (

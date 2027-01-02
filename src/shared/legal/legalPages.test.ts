@@ -32,6 +32,7 @@ describe('Páginas legales estáticas de HuchApp', () => {
     expect(html).toMatch(/sin estado/i);
     expect(html).toContain('Google API Services User Data Policy');
     expect(html).toMatch(/Limited Use/i);
+    expect(html).toContain('drive.file');
     expect(html).toContain('https://myaccount.google.com/permissions');
 
     // Identidad visual y navegación relativa/externa
