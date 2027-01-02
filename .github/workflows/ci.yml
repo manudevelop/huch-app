@@ -35,6 +35,13 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      - name: Validate changelog
+        run: npm run changelog:check
+
+      - name: Validate consolidated release changelog for main
+        if: (github.event_name == 'pull_request' && github.base_ref == 'main') || (github.event_name == 'push' && github.ref == 'refs/heads/main')
+        run: npm run changelog:check -- --release
+
       - name: Typecheck
         run: npm run typecheck
 

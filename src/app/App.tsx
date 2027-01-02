@@ -21,6 +21,7 @@ import {
   CategoriesPanel,
   type CreateCategoryFormPayload,
 } from '../features/categories/CategoriesPanel';
+import { AppVersionCard } from '../features/household/AppVersionCard';
 import { HouseholdSettingsCard } from '../features/household/HouseholdSettingsCard';
 import { HouseholdSetupForm } from '../features/household/HouseholdSetupForm';
 import type { Household } from '../features/household/householdRepository';
@@ -53,6 +54,7 @@ import {
   type CreateTransactionFormPayload,
   type UpdateTransactionFormPayload,
 } from '../features/transactions/TransactionsPanel';
+import { getAppVersion, getChangelogUrl } from '../shared/changelog/appVersion';
 import { ConnectivityBadge } from '../shared/connectivity/ConnectivityBadge';
 import { getLegalLinks } from '../shared/legal/legalLinks';
 import { isOpfsLockedError } from '../infrastructure/db/opfsInit';
@@ -1232,6 +1234,10 @@ export function App({
               onResetMemberPin={handleResetMemberPin}
               onDeactivateMember={handleDeactivateMember}
             />
+            <AppVersionCard
+              version={getAppVersion()}
+              changelogUrl={getChangelogUrl()}
+            />
           </>
         )}
 
@@ -1277,6 +1283,14 @@ export function App({
               className="underline-offset-2 transition hover:text-teal-700 hover:underline dark:hover:text-teal-300"
             >
               Condiciones del servicio
+            </a>
+            <a
+              href={getChangelogUrl()}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="underline-offset-2 transition hover:text-teal-700 hover:underline dark:hover:text-teal-300"
+            >
+              Novedades
             </a>
             <a
               href={legalLinks.landingUrl}

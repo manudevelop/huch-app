@@ -56,6 +56,7 @@ export function createPwaOptions(basePath = '/'): Partial<VitePWAOptions> {
         new RegExp(`^${escapedBase}api(?:/|$)`),
         new RegExp(`^${escapedBase}privacidad(?:/|$)`),
         new RegExp(`^${escapedBase}condiciones(?:/|$)`),
+        new RegExp(`^${escapedBase}changelog(?:/|$)`),
       ],
     },
   };
