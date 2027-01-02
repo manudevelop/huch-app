@@ -1312,6 +1312,9 @@ describe('App', () => {
       const landingLink = within(footer).getByRole('link', {
         name: /web de huchapp/i,
       });
+      const changelogLink = within(footer).getByRole('link', {
+        name: /historial de cambios|novedades/i,
+      });
 
       expect(privacyLink).toHaveAttribute('href', '/privacidad/');
       expect(privacyLink).toHaveAttribute('target', '_blank');
@@ -1320,6 +1323,10 @@ describe('App', () => {
       expect(termsLink).toHaveAttribute('href', '/condiciones/');
       expect(termsLink).toHaveAttribute('target', '_blank');
       expect(termsLink).toHaveAttribute('rel', 'noopener noreferrer');
+
+      expect(changelogLink).toHaveAttribute('href', '/changelog/');
+      expect(changelogLink).toHaveAttribute('target', '_blank');
+      expect(changelogLink).toHaveAttribute('rel', 'noopener noreferrer');
 
       expect(landingLink).toHaveAttribute('href', 'https://manudev.es/huchapp/');
       expect(landingLink).toHaveAttribute('target', '_blank');
@@ -1342,6 +1349,21 @@ describe('App', () => {
     await user.click(screen.getByRole('button', { name: /crear hogar/i }));
     await screen.findByText(/sesión: ana/i);
     assertFooterLinks();
+
+    // 2b. Pestaña Hogar muestra la versión actual y enlace directo a /changelog/
+    await user.click(screen.getByRole('tab', { name: /hogar/i }));
+    const aboutHeading = await screen.findByRole('heading', {
+      name: /acerca de huchapp/i,
+    });
+    const aboutSection = aboutHeading.closest('section');
+    expect(aboutSection).not.toBeNull();
+    expect(within(aboutSection!).getByText(/^v\d+\.\d+\.\d+$/)).toBeInTheDocument();
+    const householdChangelogLink = within(aboutSection!).getByRole('link', {
+      name: /ver historial de cambios/i,
+    });
+    expect(householdChangelogLink).toHaveAttribute('href', '/changelog/');
+    expect(householdChangelogLink).toHaveAttribute('target', '_blank');
+    expect(householdChangelogLink).toHaveAttribute('rel', 'noopener noreferrer');
 
     // 3. Pantalla de acceso por PIN tras bloquear sesión
     await user.click(screen.getByRole('button', { name: /cambiar usuario/i }));

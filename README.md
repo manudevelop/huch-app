@@ -46,6 +46,12 @@ npm run build
 
 # Previsualización local con Service Worker y modo offline real (http://localhost:4173)
 npm run preview
+
+# Validar formato y reglas editoriales de CHANGELOG.md (añade -- --release antes de main)
+npm run changelog:check
+
+# Consolidar [Unreleased] en la siguiente versión SemVer antes de abrir PR a main
+npm run release
 ```
 
 > **Nota sobre OPFS y Service Worker**: Los navegadores habilitan OPFS y Service Worker únicamente en contextos seguros (`https://` o `http://localhost`). Si abres la app en un entorno sin OPFS, HuchApp cae de forma controlada a SQLite en memoria y muestra un aviso en pantalla.
@@ -73,6 +79,10 @@ npm run preview
 - Ramas funcionales: `feature/<slice>` creadas desde `develop`, asociadas a un Issue y entregadas por PR (`Closes #<n>`).
 - Ramas de mantenimiento, archivado o documentación: `chore/<nombre>` entregadas por PR hacia `develop`.
 - Especificaciones vivas del sistema: [`openspec/specs/`](./openspec/specs/).
+- **Historial de cambios y publicación en `main` (`CHANGELOG.md`)**:
+  - Cada cambio visible para los usuarios finales integrado en `develop` debe añadir una entrada breve en español cotidiano dentro de `## [Unreleased]` en [`CHANGELOG.md`](./CHANGELOG.md), usando únicamente las secciones `Cambios importantes`, `Novedades`, `Mejoras` o `Correcciones` (sin jerga interna ni enlaces a PRs, issues o commits).
+  - Antes de abrir una Pull Request hacia `main`, ejecuta `npm run release` (infiere el salto SemVer según las secciones de `[Unreleased]`, o acepta `npm run release -- patch|minor|major`) para consolidar `[Unreleased]` en `[X.Y.Z] - YYYY-MM-DD` y actualizar `package.json` y `package-lock.json`.
+  - CI bloquea cualquier Pull Request hacia `main` si quedan entradas en `[Unreleased]`, si `package.json` no coincide con la última versión de `CHANGELOG.md` o si el archivo contiene referencias internas de desarrollo.
 
 ## Configuración de sincronización con Google Drive (Cloudflare Pages)
 
